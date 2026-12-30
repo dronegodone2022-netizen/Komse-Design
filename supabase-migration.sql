@@ -12,7 +12,37 @@ alter table public.orders
   add column if not exists items_count integer not null default 0,
   add column if not exists items_summary text not null default '',
   add column if not exists email_sent_at timestamptz,
-  add column if not exists order_id text;
+  add column if not exists order_id text,
+  add column if not exists items_data jsonb not null default '[]'::jsonb;
+
+create table if not exists public.user_carts (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  items jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array'),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_carts enable row level security;
+
+drop policy if exists "Users can manage their own carts" on public.user_carts;
+create policy "Users can manage their own carts"
+on public.user_carts for all to authenticated
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.user_carts to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'custom-artwork',
+  'custom-artwork',
+  false,
+  1048576,
+  array['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 create table if not exists public.activity_logs (
   id uuid primary key default gen_random_uuid(),
@@ -181,6 +211,11 @@ as $$
       and profiles.status = 'Active'
   );
 $$;
+
+drop policy if exists "Admins can read custom artwork" on storage.objects;
+create policy "Admins can read custom artwork"
+on storage.objects for select
+using (bucket_id = 'custom-artwork' and public.is_admin());
 
 drop policy if exists "Admins can manage all profiles" on public.profiles;
 create policy "Admins can manage all profiles"

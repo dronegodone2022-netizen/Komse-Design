@@ -23,6 +23,7 @@ const CustomOrderModalContent: React.FC<CustomOrderModalProps> = ({
   const [fontStyle, setFontStyle] = useState('Serif Gold');
   const [selectedPattern, setSelectedPattern] = useState(PATTERN_PRESETS[0]);
   const [uploadedLogo, setUploadedLogo] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState('');
   const [notes, setNotes] = useState('');
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
@@ -43,9 +44,15 @@ const CustomOrderModalContent: React.FC<CustomOrderModalProps> = ({
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(file.type) || file.size > 1_000_000) {
+        setUploadError('Upload a PNG, JPG, WEBP, or SVG file no larger than 1 MB.');
+        e.target.value = '';
+        return;
+      }
+      setUploadError('');
       const reader = new FileReader();
       reader.onloadend = () => {
-        setUploadedLogo(reader.result as string);
+        if (typeof reader.result === 'string') setUploadedLogo(reader.result);
       };
       reader.readAsDataURL(file);
     }
@@ -318,8 +325,9 @@ const CustomOrderModalContent: React.FC<CustomOrderModalProps> = ({
                       <span className="text-xs text-stone-600 font-medium">
                         {uploadedLogo ? '✓ File Uploaded (Click to change)' : 'Upload PNG / SVG Artwork'}
                       </span>
-                      <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={handleFileUpload} className="hidden" />
                     </label>
+                    {uploadError && <p className="mt-2 text-xs text-red-600" role="alert">{uploadError}</p>}
                   </div>
 
                   {/* Custom Text */}

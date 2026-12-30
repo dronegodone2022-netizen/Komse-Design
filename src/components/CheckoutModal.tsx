@@ -174,6 +174,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             quantity: item.quantity,
             selectedSize: item.selectedSize,
             selectedColor: item.selectedColor,
+            ...(item.customDesignDetails ? { customDesignDetails: item.customDesignDetails } : {}),
           })),
         }),
       });

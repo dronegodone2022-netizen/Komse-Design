@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { CurrencyCode, ActiveTab, CartItem, Product, ProductCategory, CustomDesignDetails, ReproductionRequest } from './types';
 import { PRODUCTS } from './data/products';
 import { TopBar } from './components/TopBar';
@@ -28,8 +28,11 @@ import { isAdminRoute, supabase } from './lib/supabase';
 import { normalizePromoCode, promoPercentFor } from '../supabase/functions/_shared/promo.ts';
 import { profileFromRow, profileToRow } from './lib/profile';
 import { apiUrl } from './lib/api';
+import { mergeCartItems, parseCartItems } from './lib/cart';
 
 const AdminModal = lazy(() => import('./components/AdminModal').then((module) => ({ default: module.AdminModal })));
+const GUEST_CART_STORAGE_KEY = 'komse_cart_guest';
+const isSupabaseUserId = (value: string) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 type ProductOverride = {
   product: Product;
@@ -271,52 +274,166 @@ export default function App() {
     }
   }, [currentUser?.id]);
 
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      return parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY));
+    } catch (error) {
+      console.warn('Guest cart could not be loaded:', error);
+      return [];
+    }
+  });
   const [appliedPromoCode, setAppliedPromoCode] = useState('');
-  const [cartLoadedForUserId, setCartLoadedForUserId] = useState<string | null>(null);
+  const [cartLoadedForUserId, setCartLoadedForUserId] = useState<string | null>('guest');
+  const cartSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const authUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!currentUser) {
-      setCartItems([]);
-      setCartLoadedForUserId(null);
+    const userId = currentUser?.id;
+    if (!userId) return;
+    let cancelled = false;
+    setCartLoadedForUserId(null);
+    const loadCart = async () => {
+      const client = supabase;
+      try {
+        if (!client || !isSupabaseUserId(userId)) {
+          const saved = localStorage.getItem(`komse_cart_${userId}`);
+          setCartItems(mergeCartItems(parseCartItems(saved), parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY))));
+          setCartLoadedForUserId(userId);
+          return;
+        }
+        const { data, error } = await client
+          .from('user_carts')
+          .select('items')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (error) {
+          console.error('Account cart load failed:', error);
+          const localItems = mergeCartItems(
+            parseCartItems(localStorage.getItem(`komse_cart_${userId}`)),
+            parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY)),
+          );
+          setCartItems(localItems);
+          setCartLoadedForUserId(userId);
+          showToast("Account cart sync is unavailable; using this browser's saved cart for now.");
+          return;
+        }
+        if (cancelled) return;
+        const accountItems = data
+          ? parseCartItems(data.items)
+          : parseCartItems(localStorage.getItem(`komse_cart_${userId}`));
+        const guestItems = parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY));
+        setCartItems(mergeCartItems(accountItems, guestItems));
+        setCartLoadedForUserId(userId);
+      } catch (error) {
+        console.error('Account cart load failed:', error);
+        try {
+          const localItems = mergeCartItems(
+            parseCartItems(localStorage.getItem(`komse_cart_${userId}`)),
+            parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY)),
+          );
+          setCartItems(localItems);
+          setCartLoadedForUserId(userId);
+        } catch (storageError) {
+          console.error('Local cart recovery failed:', storageError);
+        }
+        showToast("Account cart sync is unavailable; using this browser's saved cart for now.");
+      }
+    };
+    void loadCart();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (cartLoadedForUserId === 'guest' && !currentUser) {
+      try {
+        localStorage.setItem(GUEST_CART_STORAGE_KEY, JSON.stringify(cartItems));
+      } catch (error) {
+        console.warn('Guest cart could not be saved:', error);
+        showToast('Your cart could not be saved in this browser.');
+      }
       return;
     }
-    setCartLoadedForUserId(null);
-    try {
-      const saved = localStorage.getItem(`komse_cart_${currentUser.id}`);
-      const parsed = saved ? JSON.parse(saved) : [];
-      setCartItems(Array.isArray(parsed) ? parsed : []);
-    } catch (e) {}
-    setCartLoadedForUserId(currentUser.id);
-  }, [currentUser]);
-
-  useEffect(() => {
     if (!currentUser || cartLoadedForUserId !== currentUser.id) return;
+    const userId = currentUser.id;
+    const items = cartItems;
     try {
-      localStorage.setItem(`komse_cart_${currentUser.id}`, JSON.stringify(cartItems));
-    } catch (e) {}
-  }, [cartItems, cartLoadedForUserId, currentUser]);
+      localStorage.setItem(`komse_cart_${userId}`, JSON.stringify(items));
+    } catch (error) {
+      console.warn('Account cart local cache could not be saved:', error);
+    }
+    if (!supabase || !isSupabaseUserId(userId)) return;
+    cartSaveQueueRef.current = cartSaveQueueRef.current
+      .catch((error) => {
+        console.error('Previous account cart save failed:', error);
+      })
+      .then(async () => {
+        const { error } = await supabase
+          .from('user_carts')
+          .upsert({ user_id: userId, items, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error) {
+          console.error('Account cart save failed:', error);
+          showToast('Your cart could not be synced to your account.');
+          return;
+        }
+        try {
+          localStorage.removeItem(GUEST_CART_STORAGE_KEY);
+        } catch (storageError) {
+          console.warn('Guest cart cache could not be cleared:', storageError);
+        }
+      })
+      .catch((error) => {
+        console.error('Account cart save failed:', error);
+        showToast('Your cart could not be synced to your account.');
+      });
+  }, [cartItems, cartLoadedForUserId, currentUser?.id]);
 
   useEffect(() => {
     const client = supabase;
     if (!client) return;
 
     const restoreProfile = async (session: NonNullable<Awaited<ReturnType<typeof client.auth.getSession>>['data']['session']>) => {
-      const { data: profile, error } = await client.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-      if (profile) {
-        const restoredProfile = profileFromRow(profile as Record<string, unknown>);
-        setCurrentUser(restoredProfile);
-        try {
-          localStorage.setItem(`komse_profile_${restoredProfile.id}`, JSON.stringify(restoredProfile));
-        } catch (e) {}
+      const { data: activeSession } = await client.auth.getSession();
+      if (activeSession.session?.user.id !== session.user.id) return;
+      if (!session.user.email_confirmed_at) {
+        setCurrentUser(null);
+        setCartItems([]);
+        setCartLoadedForUserId(null);
+        showToast('Confirm your email address before continuing.');
+        await client.auth.signOut();
         return;
       }
-
-      if (error) console.error('Profile restore failed:', error);
+      const { data: profile, error } = await client.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+      if (error) {
+        console.error('Profile restore failed:', error);
+        setCurrentUser(null);
+        setCartItems([]);
+        setCartLoadedForUserId(null);
+        showToast('Your account could not be verified. Please sign in again.');
+        await client.auth.signOut();
+        return;
+      }
+      if (!profile) {
+        console.error(`Profile restore failed: no profile exists for ${session.user.id}.`);
+        setCurrentUser(null);
+        return;
+      }
+      if (profile.status !== 'Active') {
+        setCurrentUser(null);
+        setCartItems([]);
+        setCartLoadedForUserId(null);
+        showToast('This account is suspended. Contact support if you believe this is an error.');
+        await client.auth.signOut();
+        return;
+      }
+      const restoredProfile = profileFromRow(profile as Record<string, unknown>);
+      setCurrentUser(restoredProfile);
       try {
-        const cached = localStorage.getItem(`komse_profile_${session.user.id}`);
-        if (cached) setCurrentUser(JSON.parse(cached) as UserProfile);
-      } catch (e) {}
+        localStorage.setItem(`komse_profile_${restoredProfile.id}`, JSON.stringify(restoredProfile));
+      } catch (error) {
+        console.warn('Account profile cache could not be saved:', error);
+      }
     };
 
     const restoreSession = async () => {
@@ -325,12 +442,32 @@ export default function App() {
     };
 
     void restoreSession();
-    const { data: listener } = client.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = client.auth.onAuthStateChange((event, session) => {
       if (!session) {
         setCurrentUser(null);
+        if (event === 'SIGNED_OUT') {
+          authUserIdRef.current = null;
+          try {
+            setCartItems(parseCartItems(localStorage.getItem(GUEST_CART_STORAGE_KEY)));
+          } catch (error) {
+            console.warn('Guest cart could not be restored after sign-out:', error);
+            setCartItems([]);
+          }
+          setAppliedPromoCode('');
+          setCartLoadedForUserId('guest');
+        }
         return;
       }
-      await restoreProfile(session);
+      if (authUserIdRef.current !== session.user.id) {
+        authUserIdRef.current = session.user.id;
+        setCurrentUser(null);
+        setCartItems([]);
+        setAppliedPromoCode('');
+        setCartLoadedForUserId(null);
+      }
+      window.setTimeout(() => {
+        void restoreProfile(session);
+      }, 0);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -965,6 +1102,9 @@ export default function App() {
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setCartItems([]);
+    setAppliedPromoCode('');
+    if (!supabase) setCartLoadedForUserId('guest');
     setCheckoutAfterAuth(false);
     if (supabase) void supabase.auth.signOut();
   };
@@ -1020,12 +1160,6 @@ export default function App() {
       showToast(`${product.name} is currently unavailable. Request it on demand from the product page.`);
       return;
     }
-    if (!currentUser) {
-      setAuthInitialMode('register');
-      setAuthModalOpen(true);
-      showToast('Create an account or sign in before adding items to your cart.');
-      return;
-    }
     const itemUniqueId = `${product.id}-${size}-${color}`;
     setCartItems((prev) => {
       const existing = prev.find((item) => item.id === itemUniqueId);
@@ -1045,18 +1179,18 @@ export default function App() {
         },
       ];
     });
-    showToast(`Added ${quantity}x "${product.name}" to cart!`);
+    if (currentUser) {
+      showToast(`Added ${quantity}x "${product.name}" to cart!`);
+    } else {
+      setAuthInitialMode('register');
+      setAuthModalOpen(true);
+      showToast(`Added ${quantity}x "${product.name}". Sign in or create an account to save your cart and checkout.`);
+    }
   };
 
   const handleAddCustomToCart = (customDetails: CustomDesignDetails, price: number) => {
-    if (!currentUser) {
-      setAuthInitialMode('register');
-      setAuthModalOpen(true);
-      showToast('Create an account or sign in before adding items to your cart.');
-      return;
-    }
     const customProduct: Product = {
-      id: `custom-${Date.now()}`,
+      id: `custom-${crypto.randomUUID()}`,
       name: `Custom ${customDetails.garmentType}`,
       category:
         customDetails.garmentType === 'Cap'
@@ -1092,7 +1226,13 @@ export default function App() {
         customDesignDetails: customDetails,
       },
     ]);
-    showToast('Custom item added to your cart!');
+    if (currentUser) {
+      showToast('Custom item added to your cart!');
+    } else {
+      setAuthInitialMode('register');
+      setAuthModalOpen(true);
+      showToast('Custom item saved to your cart. Sign in or create an account to sync it and checkout.');
+    }
   };
 
   const handleUpdateQuantity = (cartItemId: string, newQty: number) => {
@@ -1132,6 +1272,8 @@ export default function App() {
       const session = await supabase?.auth.getSession();
       if (!session?.data.session) {
         setCurrentUser(null);
+        setCartItems([]);
+        setCartLoadedForUserId('guest');
         setAuthInitialMode('login');
         setAuthModalOpen(true);
         showToast('Your session expired. Please sign in again before checkout.');

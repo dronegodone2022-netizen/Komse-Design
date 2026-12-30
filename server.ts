@@ -2,11 +2,87 @@ import 'dotenv/config';
 import express from 'express';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+import { countryCodeFor, shippingCostEur } from './supabase/functions/_shared/shipping.ts';
+import { discountedUnitCents, discountEurFor, normalizePromoCode, promoPercentFor } from './supabase/functions/_shared/promo.ts';
+import { artworkFromDataUrl, customDesignSummary, CUSTOM_ORDER_PRICES_EUR, normalizeCustomDesignDetails } from './supabase/functions/_shared/custom-order.ts';
 
 const app = express();
 const port = Number(process.env.PORT || process.env.SERVER_PORT || process.env.MAIL_PORT || 3001);
 
-const getOrderFromSession = (session: Stripe.Checkout.Session) => {
+type PaidOrderItem = {
+  productId?: string;
+  name?: string;
+  quantity?: number;
+  selectedSize?: string;
+  selectedColor?: string;
+  customDesignDetails?: {
+    garmentType: string;
+    garmentColor: string;
+    garmentColorHex: string;
+    size: string;
+    customText?: string;
+    textColor?: string;
+    fontStyle?: string;
+    patternName?: string;
+    notes?: string;
+  };
+  uploadedLogoPath?: string;
+};
+
+const customItemSummary = (item: PaidOrderItem) => {
+  const details = item.customDesignDetails;
+  if (!details) return '';
+  return [
+    details.garmentType,
+    details.garmentColor,
+    `size ${details.size}`,
+    details.customText ? `text "${details.customText}"` : '',
+    details.patternName ? `pattern ${details.patternName}` : '',
+    details.fontStyle ? `font ${details.fontStyle}` : '',
+    details.notes ? `notes: ${details.notes}` : '',
+    item.uploadedLogoPath ? 'uploaded artwork attached' : '',
+  ].filter(Boolean).join('; ');
+};
+
+const getPaidOrderItems = async (stripe: Stripe, session: Stripe.Checkout.Session): Promise<PaidOrderItem[]> => {
+  if (session.metadata?.itemsData) {
+    const items: unknown = JSON.parse(session.metadata.itemsData);
+    if (!Array.isArray(items) || items.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+      throw new Error('Checkout session contains invalid item metadata.');
+    }
+    return items as PaidOrderItem[];
+  }
+  const lineItems = await stripe.checkout.sessions.listLineItems(session.id, { limit: 100, expand: ['data.price.product'] });
+  return lineItems.data.flatMap((line) => {
+    const product = line.price?.product;
+    const metadata = product && typeof product === 'object' ? (product as Stripe.Product).metadata || {} : {};
+    if (metadata.kind === 'shipping') return [];
+    return [{
+      productId: metadata.productId || '',
+      name: metadata.itemName || line.description || 'Product',
+      quantity: line.quantity || 1,
+      selectedSize: metadata.selectedSize || '',
+      selectedColor: metadata.selectedColor || '',
+      ...(metadata.customGarmentType ? {
+        customDesignDetails: {
+          garmentType: metadata.customGarmentType,
+          garmentColor: metadata.customGarmentColor || '',
+          garmentColorHex: metadata.customGarmentColorHex || '',
+          size: metadata.selectedSize || '',
+          customText: metadata.customText || '',
+          textColor: metadata.customTextColor || '',
+          fontStyle: metadata.customFontStyle || '',
+          patternName: metadata.customPatternName || '',
+          notes: metadata.customNotes || '',
+        },
+      } : {}),
+      ...(metadata.uploadedLogoPath ? { uploadedLogoPath: metadata.uploadedLogoPath } : {}),
+    }];
+  });
+};
+
+const getOrderFromSession = async (session: Stripe.Checkout.Session, stripe: Stripe) => {
+  const items = await getPaidOrderItems(stripe, session);
   const totalAmountEur = (session.amount_total || 0) / 100;
   const subtotalEur = Number(session.metadata?.subtotalEur || totalAmountEur);
   const shippingEur = Number(session.metadata?.shippingEur || Math.max(0, totalAmountEur - subtotalEur));
@@ -20,16 +96,19 @@ const getOrderFromSession = (session: Stripe.Checkout.Session) => {
     shipping_eur: shippingEur,
     total_amount_eur: totalAmountEur,
     items_count: Number(session.metadata?.itemsCount || 0),
-    items_summary: session.metadata?.itemsSummary || 'KOMSE DESIGN order',
+    items_summary: items.length
+      ? items.map((item) => `${item.quantity || 1}x ${item.name || 'Product'}${customItemSummary(item) ? ` (${customItemSummary(item)})` : ''}`).join(', ')
+      : session.metadata?.itemsSummary || 'KOMSE DESIGN order',
+    items_data: items,
     status: 'Processing',
     tracking_number: 'Pending assignment',
   };
 };
 
-const persistPaidCheckout = async (session: Stripe.Checkout.Session) => {
+const persistPaidCheckout = async (session: Stripe.Checkout.Session, stripe: Stripe) => {
   const client = getSupabaseAdmin();
   if (!client) throw new Error('Supabase order persistence is not configured.');
-  const order = getOrderFromSession(session);
+  const order = await getOrderFromSession(session, stripe);
   if (!order.user_id) throw new Error('Checkout session is missing its user ID.');
   // Insert once; retries must not reset status or tracking set by an admin.
   const { error } = await client.from('orders').upsert(order, { onConflict: 'stripe_session_id', ignoreDuplicates: true });
@@ -48,7 +127,7 @@ const persistPaidCheckout = async (session: Stripe.Checkout.Session) => {
   }
   if (emailClaim) {
     try {
-      await sendPaidOrderEmail(order);
+      await sendPaidOrderEmail(order, client);
     } catch (error) {
       console.error('Payment email delivery failed; order was recorded:', error);
       await client
@@ -79,7 +158,7 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
     const session = event.data.object as Stripe.Checkout.Session;
     if (session.payment_status === 'paid') {
       try {
-        await persistPaidCheckout(session);
+        await persistPaidCheckout(session, stripe);
       } catch (error) {
         console.error('Paid checkout persistence failed:', error);
         return res.status(500).json({ error: 'Unable to persist paid checkout.' });
@@ -90,7 +169,9 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
   return res.json({ received: true });
 });
 
-app.use(express.json({ limit: '32kb' }));
+app.use((req, res, next) =>
+  express.json({ limit: req.path === '/api/create-checkout-session' ? '5mb' : '32kb' })(req, res, next)
+);
 app.use((req, res, next) => {
   const allowedOrigins = [
     process.env.FRONTEND_URL,
@@ -158,8 +239,22 @@ const requireUser = async (req: express.Request, res: express.Response) => {
   }
 
   const { data, error } = await client.auth.getUser(token);
-  if (error || !data.user) {
+  if (error || !data.user?.email_confirmed_at) {
     res.status(401).json({ error: 'A valid customer session is required.' });
+    return null;
+  }
+  const { data: profile, error: profileError } = await client
+    .from('profiles')
+    .select('status')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error('Unable to verify customer account status:', profileError);
+    res.status(503).json({ error: 'Unable to verify customer account status.' });
+    return null;
+  }
+  if (profile?.status !== 'Active') {
+    res.status(403).json({ error: 'This account is not active.' });
     return null;
   }
   return { client, user: data.user };
@@ -289,82 +384,130 @@ app.delete('/api/admin/orders/:id', async (req, res) => {
   return res.json({ deleted: true });
 });
 
-const countryCodeFor = (country?: string) => {
-  const normalizedCountry = country?.trim().toLowerCase();
-  const countryCodes: Record<string, string> = {
-    france: 'FR',
-    'united kingdom': 'GB',
-    uk: 'GB',
-    'united states': 'US',
-    usa: 'US',
-    'sierra leone': 'SL',
-    senegal: 'SN',
-    'cote d ivoire': 'CI',
-    'cote d\'ivoire': 'CI',
-    ghana: 'GH',
-    nigeria: 'NG',
-  };
-  return countryCodes[normalizedCountry || ''] || 'FR';
-};
-
 app.post('/api/create-checkout-session', async (req, res) => {
   const stripe = getStripe();
   if (!stripe) return res.status(503).json({ error: 'Stripe payments are not configured on the server. Add STRIPE_SECRET_KEY.' });
   const authenticated = await requireUser(req, res);
   if (!authenticated) return;
-  const { items, customer, orderId } = req.body as {
-    items?: Array<{ productId?: string; quantity?: number; selectedSize?: string; selectedColor?: string }>;
+  const { items, customer, orderId, promoCode: requestedPromoCode } = req.body as {
+    items?: Array<{ productId?: string; quantity?: number; selectedSize?: string; selectedColor?: string; customDesignDetails?: unknown }>;
     customer?: { name?: string; email?: string; phone?: string; address?: string; city?: string; postalCode?: string; country?: string };
     orderId?: string;
+    promoCode?: string;
   };
 
   if (!Array.isArray(items) || items.length === 0 || !customer?.email || !orderId) {
     return res.status(400).json({ error: 'A valid cart, customer email, and order ID are required.' });
   }
+  if (items.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+    return res.status(400).json({ error: 'The cart contains an invalid item.' });
+  }
 
   const catalog = await getCatalog(authenticated.client);
   const normalizedItems = items.map((item) => {
-    const product = item.productId ? catalog.get(item.productId) : undefined;
+    const customDetails = item.customDesignDetails == null
+      ? null
+      : normalizeCustomDesignDetails(item.customDesignDetails);
+    const isCustom = item.customDesignDetails != null;
+    const product = !isCustom && item.productId ? catalog.get(item.productId) : undefined;
     return {
-      name: product?.name || '',
-      quantity: Math.max(1, Math.floor(item.quantity || 0)),
-      priceEur: product?.priceEur || 0,
-      inStock: product?.inStock === true,
-      selectedSize: item.selectedSize || '',
-      selectedColor: item.selectedColor || '',
+      productId: item.productId || '',
+      name: customDetails ? `Custom ${customDetails.garmentType}` : product?.name || '',
+      quantity: Number.isSafeInteger(item.quantity) && Number(item.quantity) > 0 ? Number(item.quantity) : 0,
+      priceEur: customDetails ? CUSTOM_ORDER_PRICES_EUR[customDetails.garmentType as keyof typeof CUSTOM_ORDER_PRICES_EUR] : product?.priceEur || 0,
+      inStock: customDetails ? true : product?.inStock === true,
+      selectedSize: customDetails?.size || item.selectedSize || '',
+      selectedColor: customDetails?.garmentColor || item.selectedColor || '',
+      isCustom,
+      customDetails,
+      uploadedLogoPath: '',
     };
   });
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email) || normalizedItems.some((item) => !item.name || item.priceEur <= 0 || !item.inStock)) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email) || normalizedItems.some((item) =>
+    !item.name ||
+    !Number.isSafeInteger(item.quantity) ||
+    item.quantity <= 0 ||
+    item.priceEur <= 0 ||
+    !item.inStock ||
+    (item.isCustom && !item.customDetails) ||
+    (item.isCustom && !item.productId.startsWith('custom-')) ||
+    (item.customDetails?.uploadedLogoUrl
+      ? !item.customDetails.uploadedLogoUrl.startsWith('data:image/') ||
+        !artworkFromDataUrl(item.customDetails.uploadedLogoUrl)
+      : false)
+  )) {
     return res.status(400).json({ error: 'The cart contains an invalid or unavailable product.' });
   }
-  const lineItems = normalizedItems.map((item) => ({
-    quantity: item.quantity,
-    price_data: {
-      currency: 'eur',
-      unit_amount: Math.round(item.priceEur * 100),
-      product_data: { name: `${item.name}${item.selectedSize ? ` (${item.selectedSize}, ${item.selectedColor})` : ''}` },
-    },
-  }));
-
-  if (lineItems.some((item) => item.price_data.unit_amount <= 0)) {
+  const promoCode = normalizePromoCode(requestedPromoCode);
+  const promoPercent = promoPercentFor(promoCode);
+  if (promoCode && !promoPercent) {
+    return res.status(400).json({ error: 'This promo code is not valid.' });
+  }
+  if (normalizedItems.some((item) => discountedUnitCents(item.priceEur, promoPercent) <= 0)) {
     return res.status(400).json({ error: 'Cart contains an invalid item price.' });
   }
 
   const subtotalEur = normalizedItems.reduce((total, item) => total + item.priceEur * item.quantity, 0);
-  if (subtotalEur < 100) {
-    lineItems.push({
-      quantity: 1,
-      price_data: {
-        currency: 'eur',
-        unit_amount: 750,
-        product_data: { name: 'Shipping' },
-      },
-    });
+  const discountEur = discountEurFor(normalizedItems, promoPercent);
+  const countryCode = countryCodeFor(customer.country);
+  if (!countryCode) {
+    return res.status(400).json({ error: 'Please choose a delivery country.' });
   }
+  const shippingEur = shippingCostEur(subtotalEur, customer.country);
+  const uploadedArtworkPaths: string[] = [];
 
   try {
+    for (const item of normalizedItems) {
+      const dataUrl = item.customDetails?.uploadedLogoUrl;
+      if (!dataUrl) continue;
+      const artwork = artworkFromDataUrl(dataUrl);
+      if (!artwork) throw new Error('Custom artwork must be a PNG, JPG, WEBP, or SVG image no larger than 1 MB.');
+      const path = `${authenticated.user.id}/${crypto.randomUUID()}.${artwork.extension}`;
+      const { error } = await authenticated.client.storage.from('custom-artwork').upload(path, artwork.bytes, {
+        contentType: artwork.contentType,
+        upsert: false,
+      });
+      if (error) throw new Error(`Unable to save custom artwork: ${error.message}`);
+      uploadedArtworkPaths.push(path);
+      item.uploadedLogoPath = path;
+      item.customDetails = { ...item.customDetails, uploadedLogoUrl: path };
+    }
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = normalizedItems.map((item) => ({
+      quantity: item.quantity,
+      price_data: {
+        currency: 'eur',
+        unit_amount: discountedUnitCents(item.priceEur, promoPercent),
+        product_data: {
+          name: `${item.name}${item.selectedSize ? ` (${item.selectedSize}, ${item.selectedColor})` : ''}`,
+          metadata: {
+            productId: item.productId,
+            itemName: item.name,
+            selectedSize: item.selectedSize,
+            selectedColor: item.selectedColor,
+            customGarmentType: item.customDetails?.garmentType || '',
+            customGarmentColor: item.customDetails?.garmentColor || '',
+            customGarmentColorHex: item.customDetails?.garmentColorHex || '',
+            customText: item.customDetails?.customText || '',
+            customTextColor: item.customDetails?.textColor || '',
+            customFontStyle: item.customDetails?.fontStyle || '',
+            customPatternName: item.customDetails?.patternName || '',
+            customNotes: item.customDetails?.notes || '',
+            uploadedLogoPath: item.uploadedLogoPath,
+          },
+        },
+      },
+    }));
+    if (shippingEur) {
+      lineItems.push({
+        quantity: 1,
+        price_data: {
+          currency: 'eur',
+          unit_amount: Math.round(shippingEur * 100),
+          product_data: { name: 'Shipping' },
+        },
+      });
+    }
     const customerName = customer.name || 'Customer';
-    const countryCode = countryCodeFor(customer.country);
     const address = {
       line1: customer.address || undefined,
       city: customer.city || undefined,
@@ -379,13 +522,16 @@ app.post('/api/create-checkout-session', async (req, res) => {
       shipping: { name: customerName, address },
     });
 
+    const itemsSummary = normalizedItems.map((item) =>
+      `${item.quantity}x ${item.name}${item.customDetails ? ` (${customDesignSummary(item.customDetails)})` : ''}`
+    ).join(', ');
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       line_items: lineItems,
       customer: stripeCustomer.id,
       billing_address_collection: 'required',
       phone_number_collection: { enabled: true },
-      shipping_address_collection: { allowed_countries: ['FR', 'GB', 'US', 'SL', 'SN', 'CI', 'GH', 'NG'] },
+      shipping_address_collection: { allowed_countries: [countryCode as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry] },
       success_url: `${getAppUrl()}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${getAppUrl()}/?payment=cancelled`,
       metadata: {
@@ -393,14 +539,21 @@ app.post('/api/create-checkout-session', async (req, res) => {
         userId: authenticated.user.id,
         customerName: customer.name || 'Customer',
         subtotalEur: subtotalEur.toFixed(2),
-        shippingEur: (subtotalEur < 100 ? 7.5 : 0).toFixed(2),
+        discountEur: discountEur.toFixed(2),
+        promoCode: promoPercent ? promoCode : '',
+        shippingEur: shippingEur.toFixed(2),
         itemsCount: String(items.reduce((count, item) => count + Math.max(1, Math.floor(item.quantity || 0)), 0)),
-        itemsSummary: normalizedItems.map((item) => `${item.quantity}x ${item.name}`).join(', '),
+        // Stripe rejects metadata values over 500 characters.
+        itemsSummary: itemsSummary.length > 500 ? `${itemsSummary.slice(0, 497)}...` : itemsSummary,
       },
     });
     return res.json({ url: session.url });
   } catch (error) {
     console.error('Stripe checkout session failed:', error);
+    for (const path of uploadedArtworkPaths) {
+      const { error: removeError } = await authenticated.client.storage.from('custom-artwork').remove([path]);
+      if (removeError) console.error(`Unable to remove unused custom artwork ${path}:`, removeError);
+    }
     return res.status(502).json({ error: 'Unable to start secure checkout.' });
   }
 });
@@ -421,7 +574,7 @@ app.get('/api/verify-checkout-session', async (req, res) => {
     }
     if (getSupabaseAdmin() && session.metadata?.userId) {
       try {
-        await persistPaidCheckout(session);
+        await persistPaidCheckout(session, stripe);
       } catch (error) {
         console.error('Completed checkout persistence failed:', error);
         return res.status(502).json({ error: 'Unable to record completed order.' });
@@ -465,7 +618,10 @@ const sendResendEmail = async (message: { to: string | string[]; subject: string
 
 const senderAddress = (from: string) => from.match(/<([^>]+)>/)?.[1] || from;
 
-const sendPaidOrderEmail = async (order: ReturnType<typeof getOrderFromSession>) => {
+const sendPaidOrderEmail = async (
+  order: Awaited<ReturnType<typeof getOrderFromSession>>,
+  client: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+) => {
   if (!process.env.RESEND_API_KEY || !process.env.MAIL_FROM) {
     console.warn('Payment email skipped: RESEND_API_KEY or MAIL_FROM is not configured.');
     return;
@@ -475,6 +631,15 @@ const sendPaidOrderEmail = async (order: ReturnType<typeof getOrderFromSession>)
     return;
   }
 
+  const artworkUrls = new Map<string, string>();
+  for (const path of new Set(order.items_data.map((item) => item.uploadedLogoPath).filter((value): value is string => Boolean(value)))) {
+    const { data, error } = await client.storage.from('custom-artwork').createSignedUrl(path, 60 * 60 * 24 * 7, { download: true });
+    if (error || !data?.signedUrl) throw new Error(`Unable to create a custom artwork link for ${path}: ${error?.message || 'No signed URL returned.'}`);
+    artworkUrls.set(path, data.signedUrl);
+  }
+  const products = order.items_data.length
+    ? order.items_data.map((item) => `${item.quantity || 1}x ${item.name || 'Product'}${item.selectedSize ? ` (${item.selectedSize}${item.selectedColor ? `, ${item.selectedColor}` : ''})` : ''}${item.customDesignDetails ? `\n  Custom design: ${customItemSummary(item)}` : ''}${item.uploadedLogoPath ? `\n  Uploaded artwork: ${artworkUrls.get(item.uploadedLogoPath) || ''}` : ''}`).join('\n')
+    : order.items_summary;
   const message = {
     subject: `KOMSE DESIGN payment confirmation: ${order.stripe_session_id}`,
     text: [
@@ -483,7 +648,7 @@ const sendPaidOrderEmail = async (order: ReturnType<typeof getOrderFromSession>)
       `Order: ${order.stripe_session_id}`,
       `Customer: ${order.customer_name}`,
       `Items: ${order.items_count}`,
-      `Products: ${order.items_summary}`,
+      `Products:\n${products}`,
       `Total paid: EUR ${order.total_amount_eur}`,
       '',
       'Your payment was received successfully. We will send further updates as your order progresses.',

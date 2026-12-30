@@ -498,18 +498,22 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
       return;
     }
 
-    const { data: profile } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
+    if (profileError) {
+      console.error('Account verification failed during sign-in:', profileError);
+      await supabase.auth.signOut();
+      setAuthError('Unable to verify your account status. Please try again.');
+      return;
+    }
     const supabaseProfile = profile ? profileFromRow(profile as Record<string, unknown>) : null;
 
-    // Check if account is suspended by policy
-    const localUser = allUsers.find((u) => u.email.toLowerCase().trim() === email.toLowerCase().trim());
-    const loggedProfile = supabaseProfile || localUser;
-    if (loggedProfile && loggedProfile.status === 'Suspended') {
+    if (profile && profile.status !== 'Active') {
+      await supabase.auth.signOut();
       setAuthError('ACCOUNT SUSPENDED: Your account has been suspended by an administrator due to website policy violation. Please contact support@komse.design to appeal.');
       return;
     }
 
-    const loggedUser: UserProfile = loggedProfile || {
+    const loggedUser: UserProfile = supabaseProfile || {
       id: data.user.id,
       name: email.split('@')[0].replace('.', ' ').toUpperCase(),
       email: data.user.email || email.trim(),
@@ -521,7 +525,15 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
       role: 'Customer',
       status: 'Active',
     };
-    if (!loggedProfile) await supabase.from('profiles').upsert(profileToRow(loggedUser));
+    if (!supabaseProfile) {
+      const { error: saveProfileError } = await supabase.from('profiles').upsert(profileToRow(loggedUser));
+      if (saveProfileError) {
+        console.error('Account profile could not be initialized:', saveProfileError);
+        await supabase.auth.signOut();
+        setAuthError('Your account profile could not be initialized. Please contact support.');
+        return;
+      }
+    }
     onLogin(loggedUser);
     setAuthSuccess('Welcome back! Login successful.');
     setTimeout(() => {

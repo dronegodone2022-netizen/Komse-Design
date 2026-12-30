@@ -2,6 +2,7 @@ import Stripe from 'npm:stripe@22.6.1';
 import { createClient } from 'npm:@supabase/supabase-js@2.115.0';
 import { countryCodeFor, shippingCostEur, shippingZoneFor } from '../_shared/shipping.ts';
 import { discountEurFor, discountedUnitCents, normalizePromoCode, promoPercentFor } from '../_shared/promo.ts';
+import { artworkFromDataUrl, customDesignSummary, CUSTOM_ORDER_PRICES_EUR, normalizeCustomDesignDetails } from '../_shared/custom-order.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,24 +23,48 @@ const builtInCatalog: Record<string, { name: string; priceEur: number; inStock: 
   'p-11': { name: 'Unisex Turtleneck Sweater', priceEur: 50, inStock: false },
 };
 
+// Stripe rejects metadata values over 500 characters, so per-item details live on the line items instead.
+const clipMetadata = (value: string) => (value.length > 500 ? `${value.slice(0, 497)}...` : value);
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const getClients = () => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  return {
-    admin: createClient(supabaseUrl, serviceRoleKey),
-    stripe: new Stripe(Deno.env.get('STRIPE_SECRET_KEY')!),
-  };
+  return { admin: createClient(supabaseUrl, serviceRoleKey) };
+};
+
+// The GitHub Pages copy and localhost are for testing, so they charge through Stripe test mode.
+// komsedesign.com uses the live key. There is no fallback to live, so a test site can never take real money.
+const testOrigins = ['https://dronegodone2022-netizen.github.io', 'http://localhost:3000'];
+
+const isTestReturnUrl = (requested: unknown) => {
+  if (typeof requested !== 'string') return false;
+  try { return testOrigins.includes(new URL(requested).origin); } catch { return false; }
+};
+
+const stripeFor = (testMode: boolean) => {
+  const key = Deno.env.get(testMode ? 'STRIPE_TEST_SECRET_KEY' : 'STRIPE_SECRET_KEY');
+  return key ? new Stripe(key) : null;
 };
 
 const requireUser = async (request: Request) => {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return null;
   const { admin } = getClients();
-  const { data } = await admin.auth.getUser(token);
-  return data.user || null;
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user?.email_confirmed_at) return null;
+  const { data: profile, error: profileError } = await admin
+    .from('profiles')
+    .select('status')
+    .eq('id', data.user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error('Unable to verify checkout account status:', profileError);
+    return null;
+  }
+  return profile?.status === 'Active' ? data.user : null;
 };
 
 const getCatalog = async (admin: ReturnType<typeof createClient>) => {
@@ -91,7 +116,8 @@ Deno.serve(async (request) => {
 
   const user = await requireUser(request);
   if (!user) return json({ error: 'A valid customer session is required.' }, 401);
-  const { admin, stripe } = getClients();
+  const { admin } = getClients();
+  const uploadedArtworkPaths: string[] = [];
   let body;
   try { body = await request.json(); } catch { return json({ error: 'A valid JSON body is required.' }, 400); }
 
@@ -99,6 +125,8 @@ Deno.serve(async (request) => {
     if (body.action === 'verify') {
       const sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
       if (!sessionId) return json({ error: 'A checkout session ID is required.' }, 400);
+      const stripe = stripeFor(sessionId.startsWith('cs_test_'));
+      if (!stripe) return json({ error: 'Payments are not configured on the server.' }, 503);
       const session = await stripe.checkout.sessions.retrieve(sessionId);
       if (session.payment_status !== 'paid') return json({ error: 'Payment has not been completed.' }, 402);
       if (session.metadata?.userId !== user.id) return json({ error: 'This payment does not belong to the signed-in customer.' }, 403);
@@ -118,12 +146,49 @@ Deno.serve(async (request) => {
     const items = Array.isArray(body.items) ? body.items : [];
     const customer = body.customer;
     if (!items.length || !customer?.email || !body.orderId) return json({ error: 'A valid cart, customer email, and order ID are required.' }, 400);
+    if (items.some((item: unknown) => !item || typeof item !== 'object' || Array.isArray(item))) {
+      return json({ error: 'The cart contains an invalid item.' }, 400);
+    }
     const catalog = await getCatalog(admin);
-    const normalizedItems = items.map((item: { productId?: string; quantity?: number; selectedSize?: string; selectedColor?: string }) => {
-      const product = item.productId ? catalog.get(item.productId) : undefined;
-      return { productId: item.productId || '', name: product?.name || '', quantity: Math.max(1, Math.floor(item.quantity || 0)), priceEur: product?.priceEur || 0, inStock: product?.inStock === true, selectedSize: item.selectedSize || '', selectedColor: item.selectedColor || '' };
+    const normalizedItems = items.map((item: {
+      productId?: string;
+      quantity?: number;
+      selectedSize?: string;
+      selectedColor?: string;
+      customDesignDetails?: unknown;
+    }) => {
+      const customDetails = item.customDesignDetails == null
+        ? null
+        : normalizeCustomDesignDetails(item.customDesignDetails);
+      const isCustom = item.customDesignDetails != null;
+      const product = !isCustom && item.productId ? catalog.get(item.productId) : undefined;
+      const quantity = Number.isSafeInteger(item.quantity) && Number(item.quantity) > 0 ? Number(item.quantity) : 0;
+      return {
+        productId: item.productId || '',
+        name: customDetails ? `Custom ${customDetails.garmentType}` : product?.name || '',
+        quantity,
+        priceEur: customDetails ? CUSTOM_ORDER_PRICES_EUR[customDetails.garmentType as keyof typeof CUSTOM_ORDER_PRICES_EUR] : product?.priceEur || 0,
+        inStock: customDetails ? true : product?.inStock === true,
+        selectedSize: customDetails?.size || item.selectedSize || '',
+        selectedColor: customDetails?.garmentColor || item.selectedColor || '',
+        isCustom,
+        customDetails,
+        uploadedLogoPath: '',
+      };
     });
-    if (normalizedItems.some((item) => !item.name || item.priceEur <= 0 || !item.inStock) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) {
+    if (normalizedItems.some((item) =>
+      !item.name ||
+      !Number.isSafeInteger(item.quantity) ||
+      item.quantity <= 0 ||
+      item.priceEur <= 0 ||
+      !item.inStock ||
+      (item.isCustom && !item.customDetails) ||
+      (item.isCustom && !item.productId.startsWith('custom-')) ||
+      (item.customDetails?.uploadedLogoUrl
+        ? !item.customDetails.uploadedLogoUrl.startsWith('data:image/') ||
+          !artworkFromDataUrl(item.customDetails.uploadedLogoUrl)
+        : false)
+    ) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customer.email)) {
       return json({ error: 'The cart contains an invalid or unavailable product.' }, 400);
     }
     const subtotalEur = normalizedItems.reduce((total, item) => total + item.priceEur * item.quantity, 0);
@@ -134,13 +199,67 @@ Deno.serve(async (request) => {
     const countryCode = countryCodeFor(customer.country);
     if (!countryCode) return json({ error: 'Please choose a delivery country.' }, 400);
     const shippingEur = shippingCostEur(subtotalEur, countryCode);
-    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = normalizedItems.map((item) => ({ quantity: item.quantity, price_data: { currency: 'eur', unit_amount: discountedUnitCents(item.priceEur, promoPercent), product_data: { name: `${item.name}${item.selectedSize ? ` (${item.selectedSize}, ${item.selectedColor})` : ''}` } } }));
-    if (shippingEur) lineItems.push({ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(shippingEur * 100), product_data: { name: `Shipping (${shippingZoneFor(countryCode)})` } } });
+    const testMode = isTestReturnUrl(body.returnUrl);
+    const stripe = stripeFor(testMode);
+    if (!stripe) return json({ error: testMode ? 'Test payments are not configured on the server.' : 'Payments are not configured on the server.' }, 503);
+    // Label test orders so they are easy to tell apart from real ones in the admin panel.
+    const orderId = testMode ? `TEST-${body.orderId}` : body.orderId;
+    for (const item of normalizedItems) {
+      const dataUrl = item.customDetails?.uploadedLogoUrl;
+      if (!dataUrl) continue;
+      const artwork = artworkFromDataUrl(dataUrl);
+      if (!artwork) throw new Error('Custom artwork must be a PNG, JPG, WEBP, or SVG image no larger than 1 MB.');
+      const path = `${user.id}/${crypto.randomUUID()}.${artwork.extension}`;
+      const { error } = await admin.storage.from('custom-artwork').upload(path, artwork.bytes, {
+        contentType: artwork.contentType,
+        upsert: false,
+      });
+      if (error) throw new Error(`Unable to save custom artwork: ${error.message}`);
+      uploadedArtworkPaths.push(path);
+      item.uploadedLogoPath = path;
+      item.customDetails = { ...item.customDetails, uploadedLogoUrl: path };
+    }
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = normalizedItems.map((item) => {
+      const customDetails = item.customDetails;
+      return {
+        quantity: item.quantity,
+        price_data: {
+          currency: 'eur',
+          unit_amount: discountedUnitCents(item.priceEur, promoPercent),
+          product_data: {
+            name: `${item.name}${item.selectedSize ? ` (${item.selectedSize}, ${item.selectedColor})` : ''}`,
+            metadata: {
+              productId: item.productId,
+              itemName: item.name,
+              selectedSize: item.selectedSize,
+              selectedColor: item.selectedColor,
+              customGarmentType: customDetails?.garmentType || '',
+              customGarmentColor: customDetails?.garmentColor || '',
+              customGarmentColorHex: customDetails?.garmentColorHex || '',
+              customText: customDetails?.customText || '',
+              customTextColor: customDetails?.textColor || '',
+              customFontStyle: customDetails?.fontStyle || '',
+              customPatternName: customDetails?.patternName || '',
+              customNotes: customDetails?.notes || '',
+              uploadedLogoPath: item.uploadedLogoPath,
+            },
+          },
+        },
+      };
+    });
+    if (shippingEur) lineItems.push({ quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(shippingEur * 100), product_data: { name: `Shipping (${shippingZoneFor(countryCode)})`, metadata: { kind: 'shipping' } } } });
     const stripeCustomer = await stripe.customers.create({ name: customer.name || 'Customer', email: customer.email, phone: customer.phone || undefined });
-    const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: lineItems, customer: stripeCustomer.id, billing_address_collection: 'required', phone_number_collection: { enabled: true }, shipping_address_collection: { allowed_countries: [countryCode as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry] }, success_url: `${returnUrl(body.returnUrl)}/?payment=success&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl(body.returnUrl)}/?payment=cancelled`, metadata: { orderId: body.orderId, userId: user.id, customerName: customer.name || 'Customer', subtotalEur: (subtotalEur - discountEur).toFixed(2), promoCode: promoPercent ? promoCode : '', shippingEur: shippingEur.toFixed(2), itemsCount: String(normalizedItems.reduce((count, item) => count + item.quantity, 0)), itemsSummary: normalizedItems.map((item) => `${item.quantity}x ${item.name}`).join(', '), itemsData: JSON.stringify(normalizedItems.map(({ productId, name, quantity, selectedSize, selectedColor }) => ({ productId, name, quantity, selectedSize, selectedColor }))) } });
+    const itemsSummary = normalizedItems.map((item) =>
+      `${item.quantity}x ${item.name}${item.customDetails ? ` (${customDesignSummary(item.customDetails)})` : ''}`
+    ).join(', ');
+    const session = await stripe.checkout.sessions.create({ mode: 'payment', line_items: lineItems, customer: stripeCustomer.id, billing_address_collection: 'required', phone_number_collection: { enabled: true }, shipping_address_collection: { allowed_countries: [countryCode as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry] }, success_url: `${returnUrl(body.returnUrl)}/?payment=success&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${returnUrl(body.returnUrl)}/?payment=cancelled`, metadata: { orderId, userId: user.id, customerName: clipMetadata(customer.name || 'Customer'), subtotalEur: subtotalEur.toFixed(2), discountEur: discountEur.toFixed(2), promoCode: promoPercent ? promoCode : '', shippingEur: shippingEur.toFixed(2), itemsCount: String(normalizedItems.reduce((count, item) => count + item.quantity, 0)), itemsSummary: clipMetadata(itemsSummary) } });
     return json({ url: session.url });
   } catch (error) {
     console.error('Stripe checkout function failed:', error);
+    for (const path of uploadedArtworkPaths) {
+      const { error: removeError } = await admin.storage.from('custom-artwork').remove([path]);
+      if (removeError) console.error(`Unable to remove unused custom artwork ${path}:`, removeError);
+    }
     return json({ error: `Unable to start secure checkout: ${error instanceof Error ? error.message : 'Payment provider request failed.'}` }, 502);
   }
 });

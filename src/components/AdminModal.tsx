@@ -29,6 +29,7 @@ import {
   DollarSign,
   AlertCircle,
   Eye,
+  EyeOff,
   UserCheck,
   UserX,
   Key,
@@ -124,6 +125,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const isLocalhost = window.location.hostname === 'localhost';
   const [adminEmail, setAdminEmail] = useState<string>(isLocalhost ? 'admin@komse.com' : '');
   const [adminPassword, setAdminPassword] = useState<string>('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
 
   // Active Admin Tab
@@ -943,13 +945,22 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <div className="relative">
                     <Key className="w-4 h-4 text-stone-400 absolute left-3 top-3" />
                     <input
-                      type="password"
+                      type={showAdminPassword ? 'text' : 'password'}
                       required
                       value={adminPassword}
                       onChange={(e) => setAdminPassword(e.target.value)}
                       placeholder="••••••••••••"
-                      className="w-full pl-9 pr-3 py-2.5 text-xs border border-stone-300 rounded-lg bg-stone-50 focus:bg-white focus:outline-none focus:border-[#C5A059]"
+                      className="w-full pl-9 pr-11 py-2.5 text-xs border border-stone-300 rounded-lg bg-stone-50 focus:bg-white focus:outline-none focus:border-[#C5A059]"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminPassword((shown) => !shown)}
+                      aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showAdminPassword}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer transition-colors"
+                    >
+                      {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
 
