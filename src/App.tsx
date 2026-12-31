@@ -1186,9 +1186,9 @@ function AppContent() {
       sessionStorage.removeItem('komse_checkout_after_auth');
       showToast('You were signed out after 2 minutes of inactivity. Please sign in again.');
 
-      const redirectToLogin = () => {
+      const redirectToAdminLogin = () => {
         const loginUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
-        loginUrl.searchParams.set('auth', 'login');
+        loginUrl.searchParams.set('path', '/admin');
         window.location.assign(loginUrl);
       };
 
@@ -1196,13 +1196,13 @@ function AppContent() {
         if (supabase) {
           void supabase.auth.signOut().then(({ error }) => {
             if (error) console.error('Automatic admin sign-out failed:', error);
-            redirectToLogin();
+            redirectToAdminLogin();
           }).catch((error) => {
             console.error('Automatic admin sign-out failed:', error);
-            redirectToLogin();
+            redirectToAdminLogin();
           });
         } else {
-          redirectToLogin();
+          redirectToAdminLogin();
         }
         return;
       }
