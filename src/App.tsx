@@ -29,9 +29,11 @@ import { normalizePromoCode, promoPercentFor } from '../supabase/functions/_shar
 import { profileFromRow, profileToRow } from './lib/profile';
 import { apiUrl } from './lib/api';
 import { mergeCartItems, parseCartItems } from './lib/cart';
+import { LanguageProvider } from './lib/language';
 
 const AdminModal = lazy(() => import('./components/AdminModal').then((module) => ({ default: module.AdminModal })));
 const GUEST_CART_STORAGE_KEY = 'komse_cart_guest';
+const AUTH_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 const isSupabaseUserId = (value: string) => /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 type ProductOverride = {
@@ -143,7 +145,7 @@ const productFromRow = (row: Record<string, unknown>): Product | null => {
   return product as Product;
 };
 
-export default function App() {
+function AppContent() {
   // Navigation & View State
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [shopCategory, setShopCategory] = useState<string>('All');
@@ -257,7 +259,7 @@ export default function App() {
   // User Accounts & Admin Management State
   const [authModalOpen, setAuthModalOpen] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('reset_password') === '1' || params.get('auth') === 'google';
+    return params.get('reset_password') === '1' || ['google', 'login'].includes(params.get('auth') || '');
   });
   const [authInitialMode, setAuthInitialMode] = useState<'login' | 'register'>('login');
   const [checkoutAfterAuth, setCheckoutAfterAuth] = useState(() => sessionStorage.getItem('komse_checkout_after_auth') === 'true');
@@ -1154,6 +1156,112 @@ export default function App() {
     }, 3000);
   };
 
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let lastActivityAt = Date.now();
+    let timeoutId = 0;
+    let expired = false;
+
+    const expireSession = () => {
+      if (expired) return;
+      expired = true;
+      setCurrentUser(null);
+      setCartItems([]);
+      setAppliedPromoCode('');
+      setCheckoutAfterAuth(false);
+      setCompleteProfileForCheckout(false);
+      setAuthInitialMode('login');
+      setAuthModalOpen(true);
+      setCheckoutModalOpen(false);
+      setCartDrawerOpen(false);
+      setSearchModalOpen(false);
+      setWishlistDrawerOpen(false);
+      setCustomOrderModalOpen(false);
+      setProductModalOpen(false);
+      setAboutModalOpen(false);
+      setContactModalOpen(false);
+      setFaqModalOpen(false);
+      setLegalModalOpen(false);
+      sessionStorage.removeItem('komse_checkout_after_auth');
+      showToast('You were signed out after 2 minutes of inactivity. Please sign in again.');
+
+      const redirectToLogin = () => {
+        const loginUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
+        loginUrl.searchParams.set('auth', 'login');
+        window.location.assign(loginUrl);
+      };
+
+      if (isAdminRoute()) {
+        if (supabase) {
+          void supabase.auth.signOut().then(({ error }) => {
+            if (error) console.error('Automatic admin sign-out failed:', error);
+            redirectToLogin();
+          }).catch((error) => {
+            console.error('Automatic admin sign-out failed:', error);
+            redirectToLogin();
+          });
+        } else {
+          redirectToLogin();
+        }
+        return;
+      }
+
+      if (supabase) {
+        void supabase.auth.signOut().then(({ error }) => {
+          if (error) {
+            console.error('Automatic sign-out failed:', error);
+            showToast('Unable to complete automatic sign-out. Please sign out and sign in again.');
+          }
+        }).catch((error) => {
+          console.error('Automatic sign-out failed:', error);
+          showToast('Unable to complete automatic sign-out. Please sign out and sign in again.');
+        });
+      }
+    };
+
+    const scheduleExpiration = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(
+        expireSession,
+        Math.max(0, AUTH_IDLE_TIMEOUT_MS - (Date.now() - lastActivityAt)),
+      );
+    };
+
+    const handleActivity = () => {
+      if (document.visibilityState !== 'visible') return;
+      lastActivityAt = Date.now();
+      scheduleExpiration();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastActivityAt >= AUTH_IDLE_TIMEOUT_MS) {
+        expireSession();
+      } else {
+        scheduleExpiration();
+      }
+    };
+
+    const activityEvents: (keyof WindowEventMap)[] = [
+      'pointerdown',
+      'pointermove',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'wheel',
+    ];
+    activityEvents.forEach((event) => window.addEventListener(event, handleActivity, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    scheduleExpiration();
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      activityEvents.forEach((event) => window.removeEventListener(event, handleActivity));
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [currentUser?.id]);
+
   // Cart Operations
   const handleAddToCart = (product: Product, size: string, color: string, quantity: number) => {
     if (!product.inStock) {
@@ -1168,6 +1276,7 @@ export default function App() {
           item.id === itemUniqueId ? { ...item, quantity: item.quantity + quantity } : item
         );
       }
+
       return [
         ...prev,
         {
@@ -1607,5 +1716,13 @@ export default function App() {
         </Suspense>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AppContent />
+    </LanguageProvider>
   );
 }

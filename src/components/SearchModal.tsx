@@ -3,6 +3,7 @@ import { Product, CurrencyCode } from '../types';
 import { CURRENCIES } from '../data/products';
 import { formatPrice } from '../lib/price';
 import { X, Search } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -21,13 +22,14 @@ const SearchModalContent: React.FC<SearchModalProps> = ({
 }) => {
 
   const [query, setQuery] = useState('');
+  const { t } = useLanguage();
   const currency = CURRENCIES[currentCurrency] || CURRENCIES.EUR;
 
   const filteredProducts = products.filter(
     (p) =>
       p.name.toLowerCase().includes(query.toLowerCase()) ||
-      p.category.toLowerCase().includes(query.toLowerCase()) ||
-      p.description.toLowerCase().includes(query.toLowerCase())
+      t(p.category).toLowerCase().includes(query.toLowerCase()) ||
+      t(p.description).toLowerCase().includes(query.toLowerCase())
   );
 
   return (
@@ -39,7 +41,7 @@ const SearchModalContent: React.FC<SearchModalProps> = ({
           <input
             type="text"
             autoFocus
-            placeholder="Search products (e.g. Hoodie, Cap, Jacket, T-Shirt)..."
+            placeholder={t('Search products (e.g. Hoodie, Cap, Jacket, T-Shirt)...')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full text-sm text-stone-900 bg-transparent focus:outline-none font-medium placeholder-stone-400"
@@ -56,7 +58,7 @@ const SearchModalContent: React.FC<SearchModalProps> = ({
         <div className="max-h-96 overflow-y-auto p-4 space-y-2">
           {filteredProducts.length === 0 ? (
             <div className="text-center py-8 text-stone-500 text-xs">
-              No products found matching "{query}". Try searching for "Cap" or "T-Shirt".
+              {t('No products found matching "')}{query}". {t('Try searching for "Cap" or "T-Shirt".')}
             </div>
           ) : (
             filteredProducts.map((product) => (
@@ -78,12 +80,12 @@ const SearchModalContent: React.FC<SearchModalProps> = ({
                 </div>
                 <div className="flex-1">
                   <span className="text-[10px] font-bold text-[#C5A059] uppercase block">
-                    {product.category}
+                    {t(product.category)}
                   </span>
                   <h4 className="text-xs font-bold text-stone-900">{product.name}</h4>
                   <div className="flex items-center gap-2 mt-0.5 text-[11px] text-stone-500">
                     <span className="font-bold text-stone-900">
-                      {product.inStock ? formatPrice(product.price, currency) : 'Unavailable'}
+                      {product.inStock ? formatPrice(product.price, currency) : t('Unavailable')}
                     </span>
                   </div>
                 </div>

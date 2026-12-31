@@ -5,6 +5,7 @@ import { formatPrice as formatPriceIn } from '../lib/price';
 import { discountEurFor, promoPercentFor } from '../../supabase/functions/_shared/promo.ts';
 import { FRANCE_FREE_SHIPPING_THRESHOLD_EUR, countryCodeFor, shippingCostEur } from '../../supabase/functions/_shared/shipping.ts';
 import { X, Trash2, ShoppingBag, ArrowRight, Truck, Tag, Sparkles } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
   onRemovePromo,
 }) => {
 
+  const { t } = useLanguage();
   const currency = CURRENCIES[currentCurrency] || CURRENCIES.EUR;
   const [promoCode, setPromoCode] = useState('');
   const [promoError, setPromoError] = useState('');
@@ -66,7 +68,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
       setPromoCode('');
       setPromoError('');
     } else {
-      setPromoError('This promo code is not valid.');
+      setPromoError(t('This promo code is not valid.'));
     }
   };
 
@@ -85,7 +87,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-[#C5A059]" />
               <h2 className="text-lg font-bold text-stone-900 uppercase">
-                YOUR SHOPPING BAG ({cartItems.reduce((a, b) => a + b.quantity, 0)})
+                {t('YOUR SHOPPING BAG')} ({cartItems.reduce((a, b) => a + b.quantity, 0)})
               </h2>
             </div>
             <button
@@ -102,10 +104,10 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
               <span className="flex items-center gap-1.5">
                 <Truck className="w-4 h-4 text-[#C5A059]" />
                 {!shipsToFrance
-                  ? `Shipping to ${destinationCountry}: ${formatPrice(shippingEur || shippingCostEur(0, destinationCountry))}. Free delivery applies in France only.`
+                  ? `${t('Shipping to')} ${destinationCountry}: ${formatPrice(shippingEur || shippingCostEur(0, destinationCountry))}. ${t('Free delivery applies in France only.')}`
                   : remainingForFreeShipping > 0
-                  ? `Add ${formatPrice(remainingForFreeShipping)} more for FREE delivery in France!`
-                  : '🎉 You unlocked FREE delivery in France!'}
+                  ? `${t('Add')} ${formatPrice(remainingForFreeShipping)} ${t('more for FREE delivery in France!')}`
+                  : `🎉 ${t('You unlocked FREE delivery in France!')}`}
               </span>
             </div>
             {shipsToFrance && (
@@ -125,15 +127,15 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                 <div className="w-16 h-16 rounded-full bg-stone-100 text-stone-400 mx-auto flex items-center justify-center">
                   <ShoppingBag className="w-8 h-8" />
                 </div>
-                <h3 className="text-base font-bold text-stone-800">Your bag is empty</h3>
+                <h3 className="text-base font-bold text-stone-800">{t('Your bag is empty')}</h3>
                 <p className="text-xs text-stone-500 max-w-xs mx-auto">
-                  Explore our Sierra Leonean heritage collections and add items to your cart.
+                  {t('Explore our Sierra Leonean heritage collections and add items to your cart.')}
                 </p>
                 <button
                   onClick={onClose}
                   className="mt-2 text-xs font-bold uppercase tracking-wider text-white bg-stone-900 hover:bg-black px-6 py-2.5 rounded shadow cursor-pointer"
                 >
-                  Start Shopping
+                  {t('Start Shopping')}
                 </button>
               </div>
             ) : (
@@ -162,7 +164,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                         <button
                           onClick={() => onRemoveItem(item.id)}
                           className="text-stone-400 hover:text-red-500 transition-colors p-1 cursor-pointer"
-                          title="Remove item"
+                          title={t('Remove item')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -172,16 +174,16 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                       {item.customDesignDetails ? (
                         <div className="mt-1 bg-[#F7F4EE] p-1.5 rounded text-[10px] text-stone-700 space-y-0.5 border border-[#C5A059]/30">
                           <span className="font-bold text-[#C5A059] flex items-center gap-1">
-                            <Sparkles className="w-3 h-3" /> Custom Order
+                            <Sparkles className="w-3 h-3" /> {t('Custom Order')}
                           </span>
-                          <div>Text: "{item.customDesignDetails.customText}"</div>
+                          <div>{t('Text:')} "{item.customDesignDetails.customText}"</div>
                           <div>
                             {item.customDesignDetails.garmentColor} | Size {item.selectedSize}
                           </div>
                         </div>
                       ) : (
                         <p className="text-[11px] text-stone-500 mt-0.5">
-                          Size: {item.selectedSize} | Color: {item.selectedColor}
+                          {t('Size:')} {item.selectedSize} | {t('Color:')} {item.selectedColor}
                         </p>
                       )}
                     </div>
@@ -225,7 +227,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                   <Tag className="w-3.5 h-3.5 absolute left-3 top-2.5 text-stone-400" />
                   <input
                     type="text"
-                    placeholder="Promo code"
+                    placeholder={t('Promo code')}
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value)}
                     className="w-full pl-8 pr-2 py-1.5 text-xs border border-stone-300 rounded bg-stone-50 text-stone-900 uppercase"
@@ -235,7 +237,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                   type="submit"
                   className="bg-stone-800 hover:bg-stone-950 text-white text-xs font-bold px-3 py-1.5 rounded cursor-pointer"
                 >
-                  Apply
+                  {t('Apply')}
                 </button>
               </form>
 
@@ -243,9 +245,9 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
               {promoApplied && (
                 <div className="text-[11px] text-emerald-700 font-semibold flex justify-between items-center">
                   <span className="flex items-center gap-2">
-                    Discount ({discountPercent}% {appliedPromoCode})
+                    {t('Discount')} ({discountPercent}% {appliedPromoCode})
                     <button type="button" onClick={onRemovePromo} className="text-stone-500 underline cursor-pointer font-medium">
-                      Remove
+                      {t('Remove')}
                     </button>
                   </span>
                   <span>-{formatPrice(discountEur)}</span>
@@ -255,15 +257,15 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
               {/* Price Breakdown */}
               <div className="space-y-1.5 text-xs text-stone-600 pt-1">
                 <div className="flex justify-between">
-                  <span>Subtotal:</span>
+                  <span>{t('Subtotal:')}</span>
                   <span className="font-semibold text-stone-900">{formatPrice(subtotalEur)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shipping ({destinationCountry}):</span>
-                  <span>{shippingEur === 0 ? 'FREE' : formatPrice(shippingEur)}</span>
+                  <span>{t('Shipping (')}{destinationCountry}):</span>
+                  <span>{shippingEur === 0 ? t('FREE') : formatPrice(shippingEur)}</span>
                 </div>
                 <div className="flex justify-between text-sm font-black text-stone-900 border-t border-stone-200 pt-2">
-                  <span>Total Amount:</span>
+                  <span>{t('Total Amount:')}</span>
                   <span className="text-[#C5A059]">{formatPrice(totalEur)}</span>
                 </div>
               </div>
@@ -276,7 +278,7 @@ const CartDrawerContent: React.FC<CartDrawerProps> = ({
                 }}
                 className="w-full bg-stone-900 hover:bg-black text-white text-xs font-bold tracking-widest uppercase py-4 rounded shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                <span>PROCEED TO CHECKOUT</span>
+                <span>{t('PROCEED TO CHECKOUT')}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

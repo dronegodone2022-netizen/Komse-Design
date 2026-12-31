@@ -3,6 +3,7 @@ import { Product, CurrencyCode } from '../types';
 import { CURRENCIES } from '../data/products';
 import { formatPrice } from '../lib/price';
 import { X, Heart, ShoppingBag, Trash2 } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface WishlistDrawerProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
   onRemoveFromWishlist,
   onMoveToCart,
 }) => {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   const currency = CURRENCIES[currentCurrency] || CURRENCIES.EUR;
@@ -38,7 +40,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
             <div className="flex items-center gap-2">
               <Heart className="w-5 h-5 text-red-500 fill-current" />
               <h2 className="text-lg font-bold text-stone-900 uppercase">
-                SAVED WISHLIST ({wishlistProducts.length})
+                {t('SAVED WISHLIST')} ({wishlistProducts.length})
               </h2>
             </div>
             <button
@@ -53,9 +55,9 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
             {wishlistProducts.length === 0 ? (
               <div className="text-center py-16 space-y-3">
                 <Heart className="w-12 h-12 text-stone-300 mx-auto" />
-                <h3 className="text-base font-bold text-stone-800">Your wishlist is empty</h3>
+                <h3 className="text-base font-bold text-stone-800">{t('Your wishlist is empty')}</h3>
                 <p className="text-xs text-stone-500">
-                  Save your favorite items by clicking the heart icon on product cards.
+                  {t('Save your favorite items by clicking the heart icon on product cards.')}
                 </p>
               </div>
             ) : (
@@ -84,14 +86,14 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({
                     <button
                       onClick={() => onMoveToCart(product)}
                       className="p-2 bg-stone-900 hover:bg-black text-white rounded cursor-pointer"
-                      title="Add to Cart"
+                      title={t('Add to Cart')}
                     >
                       <ShoppingBag className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => onRemoveFromWishlist(product.id)}
                       className="p-2 text-stone-400 hover:text-red-500 cursor-pointer"
-                      title="Remove"
+                      title={t('Remove')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

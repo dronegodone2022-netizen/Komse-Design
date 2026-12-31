@@ -3,6 +3,7 @@ import { Product, CurrencyCode, ReproductionRequest } from '../types';
 import { CURRENCIES } from '../data/products';
 import { formatPrice } from '../lib/price';
 import { X, Heart, ShoppingBag, Truck, RotateCcw, Check, Sparkles, CheckCircle2, RefreshCcw } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -26,6 +27,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
   onSubmitReproductionRequest,
 }) => {
 
+  const { t } = useLanguage();
   const [activeImage, setActiveImage] = useState(product.image);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0] || 'M');
   const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || 'Black');
@@ -69,7 +71,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
               />
               {product.isBestSeller && (
                 <span className="absolute top-3 left-3 bg-stone-900 text-white text-[10px] font-bold tracking-widest uppercase px-3 py-1 rounded">
-                  Best Seller
+                  {t('Best Seller')}
                 </span>
               )}
             </div>
@@ -101,7 +103,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
           <div className="md:col-span-6 space-y-6 flex flex-col justify-between">
             <div>
               <span className="text-xs font-bold tracking-widest uppercase text-[#C5A059]">
-                {product.category}
+                {t(product.category)}
               </span>
               <h2 className="text-2xl font-black text-stone-900 mt-1">
                 {product.name}
@@ -110,7 +112,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
               {/* Price & Rating */}
               <div className="flex items-center justify-between mt-3">
                 <div className="text-2xl font-black text-stone-900">
-                  {product.inStock ? formattedPrice : 'Currently unavailable'}
+                  {product.inStock ? formattedPrice : t('Currently unavailable')}
                 </div>
 
               </div>
@@ -119,7 +121,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
               {product.colors && product.colors.length > 0 && (
                 <div className="mt-5">
                   <label className="block text-xs font-bold text-stone-800 uppercase mb-2">
-                    Color: <span className="text-[#C5A059]">{selectedColor}</span>
+                    {t('Color:')} <span className="text-[#C5A059]">{t(selectedColor)}</span>
                   </label>
                   <div className="flex gap-3">
                     {product.colors.map((c) => (
@@ -145,13 +147,13 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
               <div className="mt-5">
                 <div className="flex justify-between items-center mb-2">
                   <label className="text-xs font-bold text-stone-800 uppercase">
-                    Select Size
+                    {t('Select Size')}
                   </label>
                   <button
                     onClick={() => setShowSizeGuide(!showSizeGuide)}
                     className="text-xs text-[#C5A059] underline hover:text-stone-900 cursor-pointer"
                   >
-                    Size Guide
+                    {t('Size Guide')}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -173,7 +175,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
 
               {/* Quantity Selector */}
               <div className="mt-5 flex items-center gap-4">
-                <label className="text-xs font-bold text-stone-800 uppercase">Quantity:</label>
+                <label className="text-xs font-bold text-stone-800 uppercase">{t('Quantity:')}</label>
                 <div className="flex items-center border border-stone-300 rounded bg-white">
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -200,20 +202,20 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                   <div className="mt-4 p-4 bg-stone-900 text-white rounded-xl shadow-lg border border-[#C5A059]/40 space-y-3 text-left">
                     <div className="flex items-center gap-2 text-[#C5A059] font-black uppercase text-xs tracking-wider">
                       <RefreshCcw className="w-4 h-4 shrink-0" />
-                      <span>OUT OF STOCK • REQUEST REPRODUCTION</span>
+                      <span>{t('OUT OF STOCK • REQUEST REPRODUCTION')}</span>
                     </div>
                     <p className="text-[11px] text-stone-300 leading-relaxed">
-                      This piece is currently sold out in ready stock. Submit a <strong>Reproduction Request</strong> directly to our studio admin. Our tailoring team will reproduce this exact piece for you on demand.
+                      {t('This piece is currently sold out in ready stock. Submit a')} <strong>{t('Reproduction Request')}</strong> {t('directly to our studio admin. Our tailoring team will reproduce this exact piece for you on demand.')}
                     </p>
 
                     {reproductionSubmitted ? (
                       <div className="p-3 bg-emerald-950/80 border border-emerald-500/50 rounded-lg text-emerald-300 text-xs flex items-start gap-2.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                         <div>
-                          <p className="font-bold text-emerald-200">Reproduction Request Submitted to Admin!</p>
+                          <p className="font-bold text-emerald-200">{t('Reproduction Request Submitted to Admin!')}</p>
                           <p className="text-[11px] mt-1 text-emerald-300/90 leading-relaxed">
-                            Request ID: <span className="font-mono font-bold text-white bg-stone-800 px-1.5 py-0.5 rounded">{submittedRequestId}</span><br />
-                            Our studio admin has received your reproduction request for <strong>{product.name} ({selectedSize}, {selectedColor})</strong> and will contact you directly at <span className="underline font-semibold text-white">{demandContact}</span>.
+                            {t('Request ID:')} <span className="font-mono font-bold text-white bg-stone-800 px-1.5 py-0.5 rounded">{submittedRequestId}</span><br />
+                            {t('Our studio admin has received your reproduction request for')} <strong>{product.name} ({selectedSize}, {t(selectedColor)})</strong> {t('and will contact you directly at')} <span className="underline font-semibold text-white">{demandContact}</span>.
                           </p>
                         </div>
                       </div>
@@ -242,7 +244,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                       >
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">Requested Size</label>
+                            <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">{t('Requested Size')}</label>
                             <select
                               value={selectedSize}
                               onChange={(e) => setSelectedSize(e.target.value)}
@@ -255,38 +257,38 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                           </div>
 
                           <div>
-                            <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">Requested Color</label>
+                            <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">{t('Requested Color')}</label>
                             <select
                               value={selectedColor}
                               onChange={(e) => setSelectedColor(e.target.value)}
                               className="w-full px-2.5 py-1.5 text-xs bg-stone-800 border border-stone-700 rounded text-stone-100 font-medium focus:outline-none focus:border-[#C5A059]"
                             >
                               {product.colors.map((c) => (
-                                <option key={c.name} value={c.name}>{c.name}</option>
+                                <option key={c.name} value={c.name}>{t(c.name)}</option>
                               ))}
                             </select>
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">Contact Email / Phone / WhatsApp *</label>
+                          <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">{t('Contact Email / Phone / WhatsApp *')}</label>
                           <input
                             type="text"
                             required
                             value={demandContact}
                             onChange={(e) => setDemandContact(e.target.value)}
-                            placeholder="e.g., customer@example.com or +232 76 123 456"
+                            placeholder={t('e.g., customer@example.com or +232 76 123 456')}
                             className="w-full px-3 py-2 text-xs bg-stone-800 border border-stone-700 rounded text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-[#C5A059]"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">Reproduction Notes (Optional)</label>
+                          <label className="block text-[10px] uppercase font-bold text-stone-400 mb-1">{t('Reproduction Notes (Optional)')}</label>
                           <input
                             type="text"
                             value={demandNotes}
                             onChange={(e) => setDemandNotes(e.target.value)}
-                            placeholder="e.g., Need 2 pieces, specific delivery timeline..."
+                            placeholder={t('e.g., Need 2 pieces, specific delivery timeline...')}
                             className="w-full px-3 py-2 text-xs bg-stone-800 border border-stone-700 rounded text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-[#C5A059]"
                           />
                         </div>
@@ -297,7 +299,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                             className="flex-1 bg-[#C5A059] hover:bg-[#a38243] text-stone-950 font-black text-xs uppercase py-3 rounded-lg shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
                           >
                             <RefreshCcw className="w-4 h-4" />
-                            Submit Reproduction Request to Admin
+                            {t('Submit Reproduction Request to Admin')}
                           </button>
                           <button
                             type="button"
@@ -305,7 +307,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                             className={`p-3 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                               isWishlisted ? 'border-red-500 text-red-500 bg-red-950/40' : 'border-stone-700 text-stone-300 hover:border-stone-500'
                             }`}
-                            title="Save to Wishlist"
+                            title={t('Save to Wishlist')}
                           >
                             <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
                           </button>
@@ -322,7 +324,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                     className="flex-1 bg-stone-900 hover:bg-black text-white text-xs font-bold uppercase py-4 rounded shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
                   >
                     <ShoppingBag className="w-4 h-4" />
-                    Add to Cart ({formatPrice(product.price * quantity, currency)})
+                    {t('Add to Cart')} ({formatPrice(product.price * quantity, currency)})
                   </button>
 
                   <button
@@ -330,7 +332,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                     className={`p-4 rounded border transition-colors cursor-pointer shrink-0 ${
                       isWishlisted ? 'border-red-500 text-red-500 bg-red-50' : 'border-stone-300 text-stone-700 hover:border-stone-400'
                     }`}
-                    title="Wishlist"
+                    title={t('Wishlist')}
                   >
                     <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
                   </button>
@@ -346,7 +348,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                     activeTab === 'desc' ? 'border-b-2 border-[#C5A059] text-stone-900' : 'text-stone-400'
                   }`}
                 >
-                  Description
+                  {t('Description')}
                 </button>
                 <button
                   onClick={() => setActiveTab('features')}
@@ -354,16 +356,16 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
                     activeTab === 'features' ? 'border-b-2 border-[#C5A059] text-stone-900' : 'text-stone-400'
                   }`}
                 >
-                  Materials & Care
+                  {t('Materials & Care')}
                 </button>
               </div>
 
               <div className="pt-3 text-xs text-stone-600 leading-relaxed">
-                {activeTab === 'desc' && <p>{product.description}</p>}
+                {activeTab === 'desc' && <p>{t(product.description)}</p>}
                 {activeTab === 'features' && (
                   <ul className="list-disc pl-4 space-y-1">
                     {product.features?.map((f, i) => (
-                      <li key={i}>{f}</li>
+                      <li key={i}>{t(f)}</li>
                     ))}
                   </ul>
                 )}
@@ -374,11 +376,11 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
             <div className="grid grid-cols-2 gap-2 text-[11px] text-stone-500 pt-2">
               <div className="flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#C5A059]" />
-                <span>Free delivery in France over €100</span>
+                <span>{t('Free delivery in France over €100')}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <RotateCcw className="w-3.5 h-3.5 text-[#C5A059]" />
-                <span>14-day returns</span>
+                <span>{t('14-day returns')}</span>
               </div>
             </div>
           </div>
@@ -387,7 +389,7 @@ const ProductDetailModalContent: React.FC<ProductDetailModalProps> = ({
         {/* Size Guide Modal Overlay */}
         {showSizeGuide && (
           <div className="p-6 bg-stone-100 border-t border-stone-300 animate-in fade-in">
-            <h4 className="text-sm font-bold uppercase text-stone-900 mb-2">Size Measurement Guide (Chest / Length in CM)</h4>
+            <h4 className="text-sm font-bold uppercase text-stone-900 mb-2">{t('Size Measurement Guide (Chest / Length in CM)')}</h4>
             <div className="grid grid-cols-6 text-center text-xs border border-stone-300 bg-white rounded overflow-hidden">
               <div className="p-2 font-bold bg-stone-200 border-b">Size</div>
               <div className="p-2 font-bold bg-stone-200 border-b">S</div>

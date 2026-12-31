@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Instagram, Facebook, Youtube, Check, Users } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 export const Newsletter: React.FC = () => {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -19,10 +21,10 @@ export const Newsletter: React.FC = () => {
         {/* Left Copy */}
         <div className="text-center lg:text-left space-y-1">
           <h3 className="text-xl sm:text-2xl font-black tracking-tight uppercase">
-            JOIN THE <span className="text-[#C5A059]">KOMSE FAMILY</span>
+            {t('JOIN THE')} <span className="text-[#C5A059]">{t('KOMSE FAMILY')}</span>
           </h3>
           <p className="text-xs text-stone-400">
-            Get updates on new collections, cultural releases, and exclusive member offers.
+            {t('Get updates on new collections, cultural releases, and exclusive member offers.')}
           </p>
         </div>
 
@@ -30,14 +32,14 @@ export const Newsletter: React.FC = () => {
         <div className="w-full max-w-md">
           {subscribed ? (
             <div className="bg-[#212121] text-[#C5A059] p-3 rounded text-xs font-bold text-center border border-[#C5A059]/40 flex items-center justify-center gap-2">
-              <Check className="w-4 h-4" /> Welcome to the family! Check your inbox for 10% off.
+              <Check className="w-4 h-4" /> {t('Welcome to the family! Check your inbox for 10% off.')}
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2">
               <input
                 type="email"
                 required
-                placeholder="Your email address"
+                placeholder={t('Your email address')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="flex-1 bg-[#1A1A1A] border border-stone-700 text-xs px-4 py-3 rounded text-white placeholder-stone-500 focus:outline-none focus:border-[#C5A059]"
@@ -46,7 +48,7 @@ export const Newsletter: React.FC = () => {
                 type="submit"
                 className="bg-[#C5A059] hover:bg-[#A88238] text-stone-950 font-bold text-xs uppercase tracking-wider px-6 py-3 rounded transition-colors cursor-pointer shrink-0"
               >
-                SUBSCRIBE
+                {t('SUBSCRIBE')}
               </button>
             </form>
           )}
@@ -54,7 +56,7 @@ export const Newsletter: React.FC = () => {
 
         {/* Right Social Media Links */}
         <div className="flex flex-col items-center gap-2 text-stone-400">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-stone-300">Follow Us</span>
+          <span className="text-[11px] font-bold uppercase tracking-widest text-stone-300">{t('Follow Us')}</span>
           <div className="flex items-center gap-2">
             <a
               href="https://www.instagram.com/komse_design?igsh=b3Z5YnRmcnpnZWUw&utm_source=ig_contact_invite"

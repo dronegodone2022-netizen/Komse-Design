@@ -4,6 +4,7 @@ import { CURRENCIES } from '../data/products';
 import { formatPrice as formatPriceIn } from '../lib/price';
 import { Heart, Plus, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useLanguage } from '../lib/language';
 
 interface BestSellersProps {
   products: Product[];
@@ -25,6 +26,7 @@ export const BestSellers: React.FC<BestSellersProps> = ({
   onViewAllProducts,
 }) => {
   const currency = CURRENCIES[currentCurrency] || CURRENCIES.EUR;
+  const { t } = useLanguage();
 
   const formatPrice = (priceInEur: number) => formatPriceIn(priceInEur, currency);
 
@@ -40,14 +42,14 @@ export const BestSellers: React.FC<BestSellersProps> = ({
         {/* Section Header */}
         <div className="flex items-center justify-between mb-8">
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight uppercase">
-            BEST <span className="text-[#C5A059]">SELLERS</span>
+            {t('BEST')} <span className="text-[#C5A059]">{t('SELLERS')}</span>
           </h2>
 
           <button
             onClick={onViewAllProducts}
             className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tracking-widest uppercase text-stone-800 hover:text-[#C5A059] border border-stone-300 hover:border-[#C5A059] px-4 py-2 rounded-xs transition-colors cursor-pointer"
           >
-            <span>VIEW ALL PRODUCTS</span>
+            <span>{t('VIEW ALL PRODUCTS')}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
@@ -89,7 +91,7 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                     className={`absolute top-3 right-3 p-2 rounded-full bg-white/90 backdrop-blur-md shadow-sm transition-transform hover:scale-110 cursor-pointer ${
                       isWishlisted ? 'text-red-500' : 'text-stone-600 hover:text-stone-900'
                     }`}
-                    title="Add to Wishlist"
+                    title={t('Add to Wishlist')}
                   >
                     <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
                   </button>
@@ -98,17 +100,17 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                   <div className="absolute top-3 left-3 flex flex-col gap-1 z-10">
                     {product.isNew && (
                       <span className="bg-emerald-700 text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-sm shadow-xs">
-                        New
+                        {t('New')}
                       </span>
                     )}
                     {product.isBestSeller && (
                       <span className="bg-[#121212] text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-sm shadow-xs">
-                        Best Seller
+                        {t('Best Seller')}
                       </span>
                     )}
                     {!product.inStock && (
                       <span className="bg-amber-900/90 text-amber-200 text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-sm shadow-xs backdrop-blur-xs">
-                        On Demand Only
+                        {t('On Demand Only')}
                       </span>
                     )}
                   </div>
@@ -124,7 +126,7 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                       {product.name}
                     </h3>
                     <div className="text-sm font-semibold text-stone-800 mt-1">
-                      {product.inStock ? formatPrice(product.price) : 'Currently unavailable'}
+                      {product.inStock ? formatPrice(product.price) : t('Currently unavailable')}
                       {product.inStock && product.originalPrice && (
                         <span className="text-xs text-stone-400 line-through ml-2 font-normal">
                           {formatPrice(product.originalPrice)}
@@ -136,7 +138,7 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                   {/* Availability & Quick Add Button Row */}
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-stone-100">
                     <span className="text-[11px] text-stone-500 font-medium">
-                      {product.inStock ? 'In stock' : 'Made on request'}
+                      {product.inStock ? t('In stock') : t('Made on request')}
                     </span>
 
                     {/* Quick Add "+" Button */}
@@ -144,8 +146,8 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                       <button
                         onClick={() => onQuickAdd(product)}
                         className="w-8 h-8 shrink-0 rounded-full bg-stone-900 hover:bg-[#C5A059] text-white flex items-center justify-center transition-colors shadow-sm cursor-pointer"
-                        title="Quick Add to Cart"
-                        aria-label={`Add ${product.name} to cart`}
+                        title={t('Quick Add to Cart')}
+                        aria-label={`${t('Add to Cart')}: ${product.name}`}
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -153,8 +155,8 @@ export const BestSellers: React.FC<BestSellersProps> = ({
                       <button
                         onClick={() => onProductClick(product)}
                         className="w-8 h-8 shrink-0 rounded-full border border-stone-300 text-stone-700 hover:border-[#C5A059] hover:text-[#C5A059] flex items-center justify-center transition-colors cursor-pointer"
-                        title="Request on demand"
-                        aria-label={`Request ${product.name} on demand`}
+                        title={t('Request on demand')}
+                        aria-label={`${t('Request on demand')}: ${product.name}`}
                       >
                         <ArrowUpRight className="w-4 h-4" />
                       </button>

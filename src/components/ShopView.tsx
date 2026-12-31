@@ -3,6 +3,7 @@ import { Product, CurrencyCode } from '../types';
 import { CURRENCIES } from '../data/products';
 import { formatPrice as formatPriceIn } from '../lib/price';
 import { Heart, Plus, SlidersHorizontal, ArrowUpDown, ArrowUpRight } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface ShopViewProps {
   products: Product[];
@@ -25,6 +26,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
   onProductClick,
   onStartCustomOrder,
 }) => {
+  const { t } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialCategory === 'Overall' ? 'Overalls' : initialCategory,
   );
@@ -57,13 +59,13 @@ export const ShopView: React.FC<ShopViewProps> = ({
         <div className="bg-[#121212] text-white p-8 sm:p-12 rounded-2xl border border-stone-800 relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
           <div className="space-y-2 z-10">
             <span className="text-xs font-bold text-[#C5A059] uppercase tracking-widest block">
-              Official Store
+              {t('Official Store')}
             </span>
             <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight">
-              {selectedCategory === 'All' ? 'ALL CULTURAL COLLECTIONS' : selectedCategory}
+              {selectedCategory === 'All' ? t('ALL CULTURAL COLLECTIONS') : t(selectedCategory)}
             </h1>
             <p className="text-xs sm:text-sm text-stone-400 max-w-lg">
-              Explore our custom Designs, heavyweight Jeans, Lightweight Jersey, and tailored jackets inspired by Sierra Leonean heritage.
+              {t('Explore our custom Designs, heavyweight Jeans, Lightweight Jersey, and tailored jackets inspired by Sierra Leonean heritage.')}
             </p>
           </div>
         </div>
@@ -82,7 +84,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                     : 'bg-stone-200/80 text-stone-700 hover:bg-stone-300'
                 }`}
               >
-                {cat}
+                {t(cat)}
               </button>
             ))}
           </div>
@@ -90,15 +92,15 @@ export const ShopView: React.FC<ShopViewProps> = ({
           {/* Sort Dropdown */}
           <div className="flex items-center gap-2 self-end text-xs">
             <ArrowUpDown className="w-4 h-4 text-stone-500" />
-            <span className="font-semibold text-stone-600">Sort by:</span>
+            <span className="font-semibold text-stone-600">{t('Sort by:')}</span>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
               className="bg-white border border-stone-300 rounded px-3 py-1.5 text-xs font-semibold text-stone-900 focus:outline-none focus:border-[#C5A059]"
             >
-              <option value="featured">Featured</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
+              <option value="featured">{t('Featured')}</option>
+              <option value="price-low">{t('Price: Low to High')}</option>
+              <option value="price-high">{t('Price: High to Low')}</option>
             </select>
           </div>
         </div>
@@ -108,7 +110,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
           {sortedProducts.length === 0 ? (
             <div className="col-span-full flex min-h-64 items-center justify-center rounded-xl border border-stone-200 bg-[#F4F3EF] px-6 py-12 text-center">
               <p className="max-w-md text-sm font-semibold text-stone-600">
-                Sorry, we are currently working on products for this category. Please check back soon.
+                {t('Sorry, we are currently working on products for this category. Please check back soon.')}
               </p>
             </div>
           ) : sortedProducts.map((product) => {
@@ -137,17 +139,17 @@ export const ShopView: React.FC<ShopViewProps> = ({
                   <div className="absolute top-3 left-3 flex flex-col gap-1 z-10">
                     {product.isNew && (
                       <span className="bg-emerald-700 text-white text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded shadow-xs">
-                        New
+                        {t('New')}
                       </span>
                     )}
                     {product.isBestSeller && (
                       <span className="bg-stone-900/90 text-white text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded shadow-xs backdrop-blur-xs">
-                        Best Seller
+                        {t('Best Seller')}
                       </span>
                     )}
                     {!product.inStock && (
                       <span className="bg-amber-900/90 text-amber-200 text-[9px] font-bold tracking-wider uppercase px-2.5 py-1 rounded shadow-xs backdrop-blur-xs">
-                        On Demand Only
+                        {t('On Demand Only')}
                       </span>
                     )}
                   </div>
@@ -168,7 +170,7 @@ export const ShopView: React.FC<ShopViewProps> = ({
                 <div className="p-4 bg-[#FCFBF9] flex-1 flex flex-col justify-between border-t border-stone-200/60">
                   <div>
                     <span className="text-[10px] font-bold text-[#C5A059] uppercase block">
-                      {product.category}
+                      {t(product.category)}
                     </span>
                     <h3
                       onClick={() => onProductClick(product)}
@@ -177,22 +179,22 @@ export const ShopView: React.FC<ShopViewProps> = ({
                       {product.name}
                     </h3>
                     <div className="text-sm font-semibold text-stone-800 mt-1">
-                      {product.inStock ? formatPrice(product.price) : 'Currently unavailable'}
+                      {product.inStock ? formatPrice(product.price) : t('Currently unavailable')}
                     </div>
                   </div>
 
                   {/* Availability & Quick Add */}
                   <div className="flex items-center justify-between mt-3 pt-2 border-t border-stone-100">
                     <span className="text-[11px] text-stone-500 font-medium">
-                      {product.inStock ? 'In stock' : 'Made on request'}
+                      {product.inStock ? t('In stock') : t('Made on request')}
                     </span>
 
                     {product.inStock ? (
                       <button
                         onClick={() => onQuickAdd(product)}
                         className="w-8 h-8 shrink-0 rounded-full bg-stone-900 hover:bg-[#C5A059] text-white flex items-center justify-center transition-colors shadow-sm cursor-pointer"
-                        title="Quick Add to Cart"
-                        aria-label={`Add ${product.name} to cart`}
+                        title={t('Quick Add to Cart')}
+                        aria-label={`${t('Add to Cart')}: ${product.name}`}
                       >
                         <Plus className="w-4 h-4" />
                       </button>
@@ -200,8 +202,8 @@ export const ShopView: React.FC<ShopViewProps> = ({
                       <button
                         onClick={() => onProductClick(product)}
                         className="w-8 h-8 shrink-0 rounded-full border border-stone-300 text-stone-700 hover:border-[#C5A059] hover:text-[#C5A059] flex items-center justify-center transition-colors cursor-pointer"
-                        title="Request on demand"
-                        aria-label={`Request ${product.name} on demand`}
+                        title={t('Request on demand')}
+                        aria-label={`${t('Request on demand')}: ${product.name}`}
                       >
                         <ArrowUpRight className="w-4 h-4" />
                       </button>

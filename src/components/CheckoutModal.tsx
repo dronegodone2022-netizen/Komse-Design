@@ -8,6 +8,7 @@ import { apiUrl, supabaseFunctionUrl } from '../lib/api';
 import { COUNTRY_OPTIONS, detectDefaultCountry, getDialCode } from '../utils/currencyDetector';
 import { supabase } from '../lib/supabase';
 import { X, CheckCircle, Lock, Download } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onOrderCompleted,
   promoCode = '',
 }) => {
+  const { t } = useLanguage();
   const currency = CURRENCIES[currentCurrency] || CURRENCIES.EUR;
 
   const [formData, setFormData] = useState({
@@ -102,7 +104,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     // The signed-in session is restored asynchronously after Stripe redirects back; wait for it.
     if (!currentUser) {
       const timeout = window.setTimeout(() => {
-        setPaymentNotice('Your payment was received. Sign in with the account you used at checkout to see your order confirmation.');
+        setPaymentNotice(t('Your payment was received. Sign in with the account you used at checkout to see your order confirmation.'));
       }, 4000);
       return () => window.clearTimeout(timeout);
     }
@@ -142,7 +144,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         setPaymentError(error instanceof Error ? error.message : 'Unable to verify payment.');
       })
       .finally(() => setIsProcessing(false));
-  }, [currentUser?.id, onClearCart, onOrderCompleted]);
+  }, [currentUser?.id, onClearCart, onOrderCompleted, t]);
 
   const handlePayOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,7 +199,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-[#C5A059]" />
             <h2 className="text-xl font-bold text-stone-900 uppercase">
-              {orderComplete ? 'ORDER CONFIRMATION' : 'SECURE CHECKOUT'}
+              {orderComplete ? t('ORDER CONFIRMATION') : t('SECURE CHECKOUT')}
             </h2>
           </div>
           <button
@@ -217,28 +219,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
             <div>
               <span className="text-xs font-bold text-[#C5A059] uppercase tracking-widest block">
-                Order Received
+                {t('Order Received')}
               </span>
               <h3 className="text-2xl font-black text-stone-900 mt-1">
-                THANK YOU FOR YOUR PURCHASE!
+                {t('THANK YOU FOR YOUR PURCHASE!')}
               </h3>
               <p className="text-xs text-stone-600 max-w-md mx-auto mt-2">
-                Your order <strong className="text-stone-900">{orderId}</strong> has been confirmed. A confirmation email and tracking link have been sent to{' '}
+                {t('Your order')} <strong className="text-stone-900">{orderId}</strong> {t('has been confirmed. A confirmation email and tracking link have been sent to')}{' '}
                 <strong className="text-stone-900">{formData.email}</strong>.
               </p>
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-stone-200 max-w-md mx-auto text-left text-xs space-y-2 shadow-xs">
               <div className="flex justify-between border-b pb-2">
-                <span className="text-stone-500">Shipping Address:</span>
+                <span className="text-stone-500">{t('Shipping Address:')}</span>
                 <span className="font-semibold text-stone-900">{formData.address}, {formData.city}</span>
               </div>
               <div className="flex justify-between border-b pb-2">
-                <span className="text-stone-500">Payment Status:</span>
-                <span className="font-semibold text-emerald-700">Paid via Stripe</span>
+                <span className="text-stone-500">{t('Payment Status:')}</span>
+                <span className="font-semibold text-emerald-700">{t('Paid via Stripe')}</span>
               </div>
               <div className="flex justify-between font-bold text-stone-900 pt-1 text-sm">
-                <span>Total Paid:</span>
+                <span>{t('Total Paid:')}</span>
                 <span className="text-[#C5A059]">{formatPrice(paidTotalEur)}</span>
               </div>
             </div>
@@ -248,13 +250,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 onClick={() => alert(`Receipt PDF for ${orderId} downloaded!`)}
                 className="flex items-center gap-2 bg-stone-200 hover:bg-stone-300 text-stone-900 text-xs font-bold uppercase px-6 py-3 rounded cursor-pointer"
               >
-                <Download className="w-4 h-4" /> Download Receipt
+                <Download className="w-4 h-4" /> {t('Download Receipt')}
               </button>
               <button
                 onClick={onClose}
                 className="bg-stone-900 hover:bg-black text-white text-xs font-bold uppercase px-6 py-3 rounded cursor-pointer shadow"
               >
-                Continue Shopping
+                {t('Continue Shopping')}
               </button>
             </div>
           </div>
@@ -266,11 +268,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="md:col-span-7 space-y-5">
                 <div>
                   <h3 className="text-xs font-bold uppercase text-stone-800 tracking-wider mb-3 pb-1 border-b border-stone-200">
-                    1. Shipping Address
+                    {t('1. Shipping Address')}
                   </h3>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <label className="block text-stone-600 mb-1">First Name</label>
+                      <label className="block text-stone-600 mb-1">{t('First Name')}</label>
                       <input
                         type="text"
                         name="firstName"
@@ -281,7 +283,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-stone-600 mb-1">Last Name</label>
+                      <label className="block text-stone-600 mb-1">{t('Last Name')}</label>
                       <input
                         type="text"
                         name="lastName"
@@ -292,7 +294,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-stone-600 mb-1">Email Address</label>
+                      <label className="block text-stone-600 mb-1">{t('Email Address')}</label>
                       <input
                         type="email"
                         name="email"
@@ -303,7 +305,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-stone-600 mb-1">Street Address</label>
+                      <label className="block text-stone-600 mb-1">{t('Street Address')}</label>
                       <input
                         type="text"
                         name="address"
@@ -314,7 +316,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-stone-600 mb-1">City</label>
+                      <label className="block text-stone-600 mb-1">{t('City')}</label>
                       <input
                         type="text"
                         name="city"
@@ -325,7 +327,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-stone-600 mb-1">Postal Code</label>
+                      <label className="block text-stone-600 mb-1">{t('Postal Code')}</label>
                       <input
                         type="text"
                         name="postalCode"
@@ -336,7 +338,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-stone-600 mb-1">Country / Region</label>
+                      <label className="block text-stone-600 mb-1">{t('Country / Region')}</label>
                       <select
                         name="country"
                         required
@@ -353,13 +355,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       </select>
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-stone-600 mb-1">Phone Number</label>
+                      <label className="block text-stone-600 mb-1">{t('Phone Number')}</label>
                       <div className="grid grid-cols-[auto_1fr] gap-2">
                         <select
                           value={phoneCode}
                           onChange={(event) => setPhoneCode(event.target.value)}
                           className="p-2 border border-stone-300 rounded bg-white"
-                          aria-label="Country dialing code"
+                          aria-label={t('Country dialing code')}
                         >
                           {COUNTRY_OPTIONS.map((option) => (
                             <option key={option.code} value={option.dialCode}>{option.dialCode}</option>
@@ -381,11 +383,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 {/* Secure Payment */}
                 <div>
                   <h3 className="text-xs font-bold uppercase text-stone-800 tracking-wider mb-3 pb-1 border-b border-stone-200">
-                    2. Payment Method
+                    {t('2. Payment Method')}
                   </h3>
                   <div className="bg-stone-100 p-4 rounded-xl border border-stone-200 text-xs text-stone-600">
-                    <p className="font-semibold text-stone-900">Secure checkout powered by Stripe</p>
-                    <p className="mt-1">Pay by card, PayPal, or Apple Pay when available for your device and location. Payment details are entered securely on Stripe and never stored by KOMSE DESIGN.</p>
+                    <p className="font-semibold text-stone-900">{t('Secure checkout powered by Stripe')}</p>
+                    <p className="mt-1">{t('Pay by card, PayPal, or Apple Pay when available for your device and location. Payment details are entered securely on Stripe and never stored by KOMSE DESIGN.')}</p>
                   </div>
                 </div>
               </div>
@@ -394,7 +396,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               <div className="md:col-span-5 bg-white p-5 rounded-xl border border-stone-200 shadow-xs space-y-4 flex flex-col justify-between">
                 <div>
                   <h3 className="text-xs font-bold uppercase text-stone-900 tracking-wider pb-2 border-b border-stone-200">
-                    Order Summary ({cartItems.length} items)
+                    {t('Order Summary')} ({cartItems.length} {t('items')})
                   </h3>
 
                   <div className="max-h-48 overflow-y-auto space-y-3 py-3 border-b border-stone-100">
@@ -403,7 +405,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <div className="pr-2">
                           <span className="font-bold text-stone-900 block">{item.product.name}</span>
                           <span className="text-[10px] text-stone-500">
-                            Qty: {item.quantity} | Size: {item.selectedSize}
+                            {t('Qty:')} {item.quantity} | {t('Size:')} {item.selectedSize}
                           </span>
                         </div>
                         <span className="font-semibold text-stone-800">
@@ -415,26 +417,26 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                   <div className="space-y-1.5 text-xs text-stone-600 pt-3">
                     <div className="flex justify-between">
-                      <span>Subtotal</span>
+                      <span>{t('Subtotal')}</span>
                       <span className="font-semibold text-stone-900">{formatPrice(subtotalEur)}</span>
                     </div>
                     {promoPercent > 0 && (
                       <div className="flex justify-between text-emerald-700 font-semibold">
-                        <span>Discount ({promoPercent}% {normalizePromoCode(promoCode)})</span>
+                        <span>{t('Discount')} ({promoPercent}% {normalizePromoCode(promoCode)})</span>
                         <span>-{formatPrice(discountEur)}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span>Shipping</span>
-                      <span>{shippingEur === 0 ? 'FREE' : formatPrice(shippingEur)}</span>
+                      <span>{t('Shipping')}</span>
+                      <span>{shippingEur === 0 ? t('FREE') : formatPrice(shippingEur)}</span>
                     </div>
                     <div className="flex justify-between text-sm font-black text-stone-900 border-t border-stone-200 pt-2">
-                      <span>Total Due</span>
+                      <span>{t('Total Due')}</span>
                       <span className="text-[#C5A059]">{formatPrice(totalEur)}</span>
                     </div>
                     {currency.code !== 'EUR' && (
                       <p className="text-[10px] text-stone-500 text-right">
-                        Charged in euros: €{totalEur.toFixed(2)}. Converted prices are estimates.
+                        {t('Charged in euros: €')}{totalEur.toFixed(2)}. {t('Converted prices are estimates.')}
                       </p>
                     )}
                   </div>
@@ -449,10 +451,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     className="w-full bg-stone-900 hover:bg-black text-white text-xs font-bold uppercase py-4 rounded shadow-md cursor-pointer transition-all flex items-center justify-center gap-2"
                   >
                     <Lock className="w-4 h-4 text-[#C5A059]" />
-                    {isProcessing ? 'REDIRECTING TO STRIPE...' : `PAY ${formatPrice(totalEur)}`}
+                    {isProcessing ? t('REDIRECTING TO STRIPE...') : `${t('PAY')} ${formatPrice(totalEur)}`}
                   </button>
                   <p className="text-[10px] text-center text-stone-500">
-                    Card, PayPal, and Apple Pay availability is determined by Stripe
+                    {t('Card, PayPal, and Apple Pay availability is determined by Stripe')}
                   </p>
                 </div>
               </div>

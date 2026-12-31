@@ -34,6 +34,7 @@ import {
 import { BUSINESS } from '../lib/business';
 import { printInvoice } from '../lib/invoice';
 import komseLogoImg from '../assets/images/komse_official_logo.png';
+import { useLanguage } from '../lib/language';
 
 const authInputClass =
   'w-full h-11 rounded-lg border border-stone-300 bg-white text-base sm:text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:border-stone-400 focus:outline-none focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/25';
@@ -49,11 +50,11 @@ const GoogleLogo = () => (
   </svg>
 );
 
-const PasswordToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => void }) => (
+const PasswordToggle = ({ shown, onToggle, label }: { shown: boolean; onToggle: () => void; label: string }) => (
   <button
     type="button"
     onClick={onToggle}
-    aria-label={shown ? 'Hide password' : 'Show password'}
+    aria-label={label}
     className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer transition-colors"
   >
     {shown ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -112,6 +113,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
   onOpenContact,
   onRateOrder,
 }) => {
+  const { t } = useLanguage();
   const isLocalhost = window.location.hostname === 'localhost';
 
   // Auth form states
@@ -168,7 +170,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold flex items-center gap-1.5 text-emerald-800">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>You rated this delivered order {ord.rating}/5 ⭐</span>
+              <span>{t('You rated this delivered order')} {ord.rating}/5 ⭐</span>
             </span>
             <span className="text-[10px] text-emerald-600 font-bold uppercase">{ord.ratedAt || 'Verified Review'}</span>
           </div>
@@ -191,28 +193,28 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             </div>
             <div>
               <span className="font-extrabold text-stone-900 text-xs block">
-                Prompt: Rate Your Delivered Order
+                {t('Prompt: Rate Your Delivered Order')}
               </span>
               <span className="text-[10px] text-stone-500">
-                Share your feedback on tailoring, fabric quality & fit
+                {t('Share your feedback on tailoring, fabric quality & fit')}
               </span>
             </div>
           </div>
           <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-emerald-300">
-            Delivered Item
+            {t('Delivered Item')}
           </span>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
           <div className="flex items-center gap-1 bg-white px-3 py-1.5 rounded-lg border border-stone-200 shrink-0 shadow-2xs">
-            <span className="text-[11px] font-bold text-stone-700 mr-1">Rating:</span>
+            <span className="text-[11px] font-bold text-stone-700 mr-1">{t('Rating:')}</span>
             {[1, 2, 3, 4, 5].map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => handleStarClick(ord.id, s)}
                 className="p-1 hover:scale-125 transition-transform cursor-pointer"
-                title={`${s} Stars`}
+                title={`${s} ${t('Stars')}`}
               >
                 <Star
                   className={`w-4 h-4 ${
@@ -227,7 +229,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
           <input
             type="text"
-            placeholder="Write a quick review comment (e.g. Exceptional fit and luxury finish!)..."
+            placeholder={t('Write a quick review comment (e.g. Exceptional fit and luxury finish!)...')}
             value={currentComment}
             onChange={(e) => handleCommentChange(ord.id, e.target.value)}
             className="flex-1 text-xs px-3 py-1.5 border border-stone-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#C5A059]"
@@ -238,13 +240,13 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             onClick={() => handleSubmitRating(ord.id)}
             className="bg-[#121212] hover:bg-black text-[#C5A059] font-bold text-xs px-4 py-2 rounded-lg cursor-pointer transition-colors shadow-xs whitespace-nowrap flex items-center justify-center gap-1"
           >
-            Submit Rating ⭐
+            {t('Submit Rating ⭐')}
           </button>
         </div>
 
         {submittedRatingSuccess === ord.id && (
           <p className="text-xs text-emerald-600 font-bold flex items-center gap-1 animate-in fade-in pt-1">
-            <Check className="w-4 h-4" /> Thank you for rating your delivered order! Product rating updated.
+            <Check className="w-4 h-4" /> {t('Thank you for rating your delivered order! Product rating updated.')}
           </p>
         )}
       </div>
@@ -316,7 +318,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
   const handleForgotPassword = async () => {
     if (resetCooldownSeconds > 0) {
-      setAuthError(`Please wait ${resetCooldownSeconds} seconds before requesting another reset email.`);
+      setAuthError(`${t('Please wait')} ${resetCooldownSeconds} ${t('seconds before requesting another reset email.')}`);
       return;
     }
     const normalizedEmail = email.trim();
@@ -340,7 +342,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
       if (error.message.toLowerCase().includes('rate limit')) {
         setAuthError('Supabase email limit reached. Please wait a few minutes before trying again, or configure custom SMTP in Supabase.');
       } else {
-        setAuthError(`Unable to send the reset email: ${error.message}`);
+        setAuthError(`${t('Unable to send the reset email:')} ${error.message}`);
       }
       return;
     }
@@ -370,7 +372,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
     });
     if (error) {
       setGoogleLoading(false);
-      setAuthError(`Unable to continue with Google: ${error.message}`);
+      setAuthError(`${t('Unable to continue with Google:')} ${error.message}`);
     }
   };
 
@@ -428,8 +430,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             date: '',
             title: 'Shipped',
             desc: hasTracking(order)
-              ? `Handed to ${carrier} with tracking number ${order.trackingNumber}. Use "Track with carrier" for live delivery updates.`
-              : 'Your order is on its way. The tracking number will appear here once assigned.',
+              ? `${t('Handed to')} ${carrier} ${t('with tracking number')} ${order.trackingNumber}. ${t('Use "Track with carrier" for live delivery updates.')}`
+              : t('Your order is on its way. The tracking number will appear here once assigned.'),
             location: '',
             status: order.status === 'Delivered' ? 'completed' : 'active',
           }
@@ -437,7 +439,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
       {
         date: '',
         title: 'Preparing your order',
-        desc: `Your pieces are being prepared and packed at our studio in ${BUSINESS.city}.`,
+        desc: `${t('Your pieces are being prepared and packed at our studio in')} ${BUSINESS.city}.`,
         location: '',
         status: shipped ? 'completed' : 'active',
       },
@@ -641,9 +643,9 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
   };
 
   const accountTabs: { id: 'orders' | 'address' | 'profile'; label: string; shortLabel: string; icon: typeof Package; count?: number }[] = [
-    { id: 'orders', label: 'My orders', shortLabel: 'Orders', icon: Package, count: userOrders.length },
-    { id: 'address', label: 'Delivery address', shortLabel: 'Address', icon: MapPin },
-    { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: User },
+    { id: 'orders', label: t('My orders'), shortLabel: t('Orders'), icon: Package, count: userOrders.length },
+    { id: 'address', label: t('Delivery address'), shortLabel: t('Address'), icon: MapPin },
+    { id: 'profile', label: t('Profile'), shortLabel: t('Profile'), icon: User },
   ];
 
   return (
@@ -659,7 +661,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
         <div className={`bg-[#121212] text-white relative flex-shrink-0 ${currentUser ? 'px-4 py-3.5 sm:px-6 sm:py-4' : 'p-6'}`}>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('Close')}
             className={`absolute right-3 sm:right-5 p-2 text-stone-400 hover:text-white rounded-full hover:bg-stone-800 transition-colors cursor-pointer ${currentUser ? 'top-1/2 -translate-y-1/2' : 'top-5'}`}
           >
             <X className="w-5 h-5" />
@@ -682,12 +684,12 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <h2 className="text-base sm:text-lg font-black text-white truncate">{currentUser.name}</h2>
                   <span className="hidden sm:inline-flex shrink-0 bg-[#C5A059]/15 text-[#E2C68C] text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border border-[#C5A059]/30">
-                    Member
+                    {t('Member')}
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-stone-400 truncate">
                   {currentUser.email}
-                  <span className="hidden sm:inline"> · Member since {currentUser.joinedDate || '2024'}</span>
+                  <span className="hidden sm:inline"> · {t('Member since')} {currentUser.joinedDate || '2024'}</span>
                 </p>
               </div>
             </div>
@@ -697,12 +699,12 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 KOMSE Design
               </span>
               <h2 className="text-2xl font-black text-white tracking-tight">
-                {resetPasswordMode ? 'Reset your password' : authMode === 'login' ? 'Welcome back' : 'Join the cultural club'}
+                {resetPasswordMode ? t('Reset your password') : authMode === 'login' ? t('Welcome back') : t('Join the cultural club')}
               </h2>
               <p className="text-sm text-stone-400">
                 {authMode === 'login'
-                  ? 'Sign in to track orders, revisit your custom designs and check out faster.'
-                  : 'Create an account to save designs, track orders and check out faster.'}
+                  ? t('Sign in to track orders, revisit your custom designs and check out faster.')
+                  : t('Create an account to save designs, track orders and check out faster.')}
               </p>
             </div>
           )}
@@ -713,8 +715,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
           <div className="flex flex-1 min-h-0">
             {/* Sidebar Navigation (desktop) */}
             <aside className="hidden md:flex w-56 shrink-0 flex-col bg-[#F4F3EF] border-r border-stone-200">
-              <nav className="flex-1 p-3 space-y-1" aria-label="Account sections">
-                <p className="px-3 pt-2 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-stone-400">My Account</p>
+              <nav className="flex-1 p-3 space-y-1" aria-label={t('Account sections')}>
+                <p className="px-3 pt-2 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-stone-400">{t('My Account')}</p>
                 {accountTabs.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = dashboardTab === tab.id;
@@ -748,7 +750,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     href={`${import.meta.env.BASE_URL}?path=/admin`} target="_blank" rel="noopener"
                     className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-stone-900 bg-[#C5A059]/15 hover:bg-[#C5A059]/25 transition-colors"
                   >
-                    <ShieldCheck className="w-4 h-4 text-[#A88238]" /> Admin dashboard
+                    <ShieldCheck className="w-4 h-4 text-[#A88238]" /> {t('Admin dashboard')}
                   </a>
                 )}
                 <button
@@ -758,7 +760,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                   }}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4" /> Sign out
+                  <LogOut className="w-4 h-4" /> {t('Sign out')}
                 </button>
               </div>
             </aside>
@@ -766,7 +768,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             <div className="flex-1 min-w-0 flex flex-col min-h-0">
               {/* Segmented Tabs (phones) */}
               <div className="md:hidden px-4 pt-4 shrink-0">
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-200/70" role="tablist" aria-label="Account sections">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-200/70" role="tablist" aria-label={t('Account sections')}>
                   {accountTabs.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = dashboardTab === tab.id;
@@ -804,11 +806,11 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                           onClick={() => setTrackingOrder(null)}
                           className="flex items-center gap-1.5 text-stone-900 font-bold hover:text-[#C5A059] transition-colors cursor-pointer text-xs"
                         >
-                          <ArrowLeft className="w-4 h-4 text-[#C5A059]" /> Back to orders
+                          <ArrowLeft className="w-4 h-4 text-[#C5A059]" /> {t('Back to orders')}
                         </button>
 
                         <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                          ORDER TRACKER
+                          {t('ORDER TRACKER')}
                         </span>
                       </div>
 
@@ -817,12 +819,12 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <span className="text-[10px] font-bold text-[#C5A059] uppercase tracking-widest block">
-                              OFFICIAL SHIPMENT
+                              {t('OFFICIAL SHIPMENT')}
                             </span>
                             <h3 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
                               {trackingOrder.id}
                             </h3>
-                            <p className="text-[11px] text-stone-400">Placed on {trackingOrder.date}</p>
+                            <p className="text-[11px] text-stone-400">{t('Placed on')} {trackingOrder.date}</p>
                           </div>
 
                           <div className="flex items-center gap-2">
@@ -838,10 +840,10 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                               }`}
                             >
                               {trackingOrder.status === 'Delivered'
-                                ? '✓ DELIVERED'
+                                ? `✓ ${t('Delivered').toUpperCase()}`
                                 : trackingOrder.status === 'Shipped'
-                                ? '✈ IN TRANSIT'
-                                : trackingOrder.status.toUpperCase()}
+                                ? `✈ ${t('In Transit').toUpperCase()}`
+                                : t(trackingOrder.status).toUpperCase()}
                             </span>
                           </div>
                         </div>
@@ -849,32 +851,32 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-stone-800 text-xs">
                           <div className="bg-stone-900/80 p-3 rounded-lg border border-stone-800 flex items-center justify-between">
                             <div>
-                              <span className="text-[10px] text-stone-400 font-bold uppercase block">Tracking Number</span>
+                              <span className="text-[10px] text-stone-400 font-bold uppercase block">{t('Tracking Number')}</span>
                               <span className="font-mono font-bold text-stone-100 text-sm">{trackingOrder.trackingNumber}</span>
                             </div>
                             <button
                               onClick={() => handleCopyTracking(trackingOrder.trackingNumber)}
                               className="p-1.5 bg-stone-800 hover:bg-stone-700 text-[#C5A059] rounded border border-stone-700 cursor-pointer flex items-center gap-1 text-[11px] transition-colors"
-                              title="Copy Tracking Number"
+                              title={t('Copy Tracking Number')}
                             >
                               {copiedTracking ? (
                                 <>
                                   <Check className="w-3.5 h-3.5 text-emerald-400" />{' '}
-                                  <span className="text-emerald-400 font-bold">Copied</span>
+                                  <span className="text-emerald-400 font-bold">{t('Copied')}</span>
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="w-3.5 h-3.5" /> <span>Copy</span>
+                                  <Copy className="w-3.5 h-3.5" /> <span>{t('Copy')}</span>
                                 </>
                               )}
                             </button>
                           </div>
 
                           <div className="bg-stone-900/80 p-3 rounded-lg border border-stone-800 space-y-0.5">
-                            <span className="text-[10px] text-stone-400 font-bold uppercase block">Carrier</span>
+                            <span className="text-[10px] text-stone-400 font-bold uppercase block">{t('Carrier')}</span>
                             <span className="font-bold text-stone-100 flex items-center gap-1.5">
                               <Truck className="w-4 h-4 text-[#C5A059]" />
-                              {hasTracking(trackingOrder) ? carrierFor(trackingOrder.trackingNumber).name : 'Assigned when shipped'}
+                              {hasTracking(trackingOrder) ? carrierFor(trackingOrder.trackingNumber).name : t('Assigned when shipped')}
                             </span>
                             {hasTracking(trackingOrder) && (
                               <a
@@ -883,7 +885,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C5A059] hover:underline pt-1"
                               >
-                                Track with carrier <ExternalLink className="w-3 h-3" />
+                                {t('Track with carrier')} <ExternalLink className="w-3 h-3" />
                               </a>
                             )}
                           </div>
@@ -893,7 +895,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       {/* Shipment Progress Stepper */}
                       <div className="bg-white p-5 rounded-xl border border-stone-200 space-y-4 shadow-2xs">
                         <h4 className="font-bold text-stone-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                          <Clock className="w-4 h-4 text-[#C5A059]" /> Delivery Status Stepper
+                          <Clock className="w-4 h-4 text-[#C5A059]" /> {t('Delivery Status Stepper')}
                         </h4>
 
                         <div className="grid grid-cols-4 gap-1 text-center relative py-2">
@@ -901,8 +903,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                             <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-md">
                               ✓
                             </div>
-                            <span className="text-[10px] font-bold text-stone-900">Confirmed</span>
-                            <span className="text-[9px] text-stone-500">Paid</span>
+                            <span className="text-[10px] font-bold text-stone-900">{t('Confirmed')}</span>
+                            <span className="text-[9px] text-stone-500">{t('Paid')}</span>
                           </div>
 
                           <div className="flex flex-col items-center space-y-1 z-10">
@@ -915,8 +917,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                             >
                               ✓
                             </div>
-                            <span className="text-[10px] font-bold text-stone-900">Preparing</span>
-                            <span className="text-[9px] text-stone-500">In our studio</span>
+                            <span className="text-[10px] font-bold text-stone-900">{t('Preparing')}</span>
+                            <span className="text-[9px] text-stone-500">{t('In our studio')}</span>
                           </div>
 
                           <div className="flex flex-col items-center space-y-1 z-10">
@@ -931,8 +933,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                             >
                               {trackingOrder.status === 'Shipped' || trackingOrder.status === 'Delivered' ? '✓' : '3'}
                             </div>
-                            <span className="text-[10px] font-bold text-stone-900">Dispatched</span>
-                            <span className="text-[9px] text-stone-500">In Transit</span>
+                            <span className="text-[10px] font-bold text-stone-900">{t('Dispatched')}</span>
+                            <span className="text-[9px] text-stone-500">{t('In Transit')}</span>
                           </div>
 
                           <div className="flex flex-col items-center space-y-1 z-10">
@@ -946,7 +948,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                               {trackingOrder.status === 'Delivered' ? '✓' : '4'}
                             </div>
                             <span className="text-[10px] font-bold text-stone-900">Delivered</span>
-                            <span className="text-[9px] text-stone-500">Final Arrival</span>
+                            <span className="text-[9px] text-stone-500">{t('Final Arrival')}</span>
                           </div>
                         </div>
                       </div>
@@ -970,10 +972,10 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                                 }`}
                               />
                               <div className="flex items-center justify-between">
-                                <span className="font-bold text-stone-900 text-xs">{event.title}</span>
+                                <span className="font-bold text-stone-900 text-xs">{t(event.title)}</span>
                                 <span className="text-[10px] text-stone-500 font-medium">{event.date}</span>
                               </div>
-                              <p className="text-[11px] text-stone-600">{event.desc}</p>
+                              <p className="text-[11px] text-stone-600">{t(event.desc)}</p>
                               {event.location && (
                                 <span className="text-[10px] text-[#C5A059] font-semibold block pt-0.5">
                                   📍 {event.location}
@@ -987,8 +989,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       {/* Package Contents & Actions */}
                       <div className="bg-[#FAF9F6] p-4 rounded-xl border border-stone-200 space-y-3">
                         <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                          <span className="font-bold text-stone-800 text-xs uppercase">Package Contents</span>
-                          <span className="font-black text-stone-900 text-xs">Total: €{trackingOrder.totalAmountEur.toFixed(2)}</span>
+                          <span className="font-bold text-stone-800 text-xs uppercase">{t('Package Contents')}</span>
+                          <span className="font-black text-stone-900 text-xs">{t('Total: €')}{trackingOrder.totalAmountEur.toFixed(2)}</span>
                         </div>
                         <p className="text-stone-700 text-xs font-semibold">{trackingOrder.itemsSummary}</p>
 
@@ -1010,7 +1012,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                               className="bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold px-3 py-1.5 rounded cursor-pointer flex items-center gap-1.5 text-xs transition-colors shadow-2xs"
                             >
                               <WhatsAppIcon className="w-3.5 h-3.5 fill-current" />
-                              <span>WhatsApp Delivery Support</span>
+                              <span>{t('WhatsApp Delivery Support')}</span>
                             </a>
 
                             <button
@@ -1032,9 +1034,9 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     <div className="space-y-4">
                       <div className="grid grid-cols-3 gap-2 sm:gap-3">
                         {[
-                          { label: 'Orders', value: String(userOrders.length) },
-                          { label: 'In progress', value: String(userOrders.filter((o) => o.status === 'Processing' || o.status === 'Shipped').length) },
-                          { label: 'Total spent', value: `€${userOrders.filter((o) => o.status !== 'Cancelled').reduce((sum, o) => sum + o.totalAmountEur, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+                          { label: t('Orders'), value: String(userOrders.length) },
+                          { label: t('In progress'), value: String(userOrders.filter((o) => o.status === 'Processing' || o.status === 'Shipped').length) },
+                          { label: t('Total spent'), value: `€${userOrders.filter((o) => o.status !== 'Cancelled').reduce((sum, o) => sum + o.totalAmountEur, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
                         ].map((stat) => (
                           <div key={stat.label} className="bg-white border border-stone-200 rounded-2xl p-3 sm:p-4 min-w-0">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-stone-500 truncate">{stat.label}</p>
@@ -1044,16 +1046,16 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       </div>
 
                       <div className="flex items-end justify-between pt-1">
-                        <h3 className="font-black text-stone-900 text-base">Order history</h3>
-                        <span className="hidden sm:inline text-stone-500 text-[11px]">Track a shipment to see its live progress</span>
+                        <h3 className="font-black text-stone-900 text-base">{t('Order history')}</h3>
+                        <span className="hidden sm:inline text-stone-500 text-[11px]">{t('Track a shipment to see its live progress')}</span>
                       </div>
 
                       {userOrders.length === 0 ? (
                         <div className="text-center py-10 space-y-3 bg-white border border-dashed border-stone-300 rounded-2xl p-6">
                           <Package className="w-10 h-10 text-stone-400 mx-auto" />
-                          <p className="font-bold text-stone-800 text-sm">No orders placed yet</p>
+                          <p className="font-bold text-stone-800 text-sm">{t('No orders placed yet')}</p>
                           <p className="text-stone-500">
-                            Explore our cultural collections or create a custom order design.
+                            {t('Explore our cultural collections or create a custom order design.')}
                           </p>
                         </div>
                       ) : (
@@ -1068,7 +1070,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                                   <span className="font-extrabold text-stone-900 text-sm block">
                                     {ord.id}
                                   </span>
-                                  <span className="text-[11px] text-stone-500">Placed on {ord.date}</span>
+                                  <span className="text-[11px] text-stone-500">{t('Placed on')} {ord.date}</span>
                                 </div>
 
                                 <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -1083,7 +1085,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                                         : 'bg-amber-50 text-amber-800 border-amber-200'
                                     }`}
                                   >
-                                    {ord.status}
+                                    {t(ord.status)}
                                   </span>
                                   <span className="font-black text-stone-900 text-sm">
                                     €{ord.totalAmountEur.toFixed(2)}
@@ -1094,7 +1096,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                               <div className="text-stone-700 space-y-1">
                                 <p className="font-semibold text-stone-900">{ord.itemsSummary}</p>
                                 <p className="text-[11px] text-stone-500">
-                                  {ord.itemsCount} {ord.itemsCount === 1 ? 'item' : 'items'} • Ships from {BUSINESS.city}, France
+                                  {ord.itemsCount} {t(ord.itemsCount === 1 ? 'item' : 'items')} • {t('Ships from')} {BUSINESS.city}, France
                                 </p>
                               </div>
 
@@ -1102,29 +1104,29 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-stone-100 bg-[#FAF9F6] -mx-4 -mb-4 p-3 rounded-b-2xl text-[11px]">
                                 <span className="text-stone-600 font-medium flex items-center gap-1 min-w-0 break-all">
-                                  <Truck className="w-3.5 h-3.5 text-[#C5A059]" /> Tracking ID: {ord.trackingNumber}
+                                  <Truck className="w-3.5 h-3.5 text-[#C5A059]" /> {t('Tracking ID:')} {ord.trackingNumber}
                                 </span>
 
                                 <div className="flex items-center justify-end gap-2 shrink-0">
                                   <button
                                     onClick={() => printInvoice(ord, currentUser, komseLogoImg)}
-                                    title="Print invoice"
-                                    aria-label={`Print invoice for ${ord.id}`}
+                                    title={t('Print invoice')}
+                                    aria-label={`${t('Print invoice for')} ${ord.id}`}
                                     className="text-stone-700 hover:text-stone-950 hover:bg-stone-100 px-2 py-1.5 rounded font-bold flex items-center gap-1 cursor-pointer transition-colors"
                                   >
-                                    <Printer className="w-3.5 h-3.5 text-[#C5A059]" /> Invoice
+                                    <Printer className="w-3.5 h-3.5 text-[#C5A059]" /> {t('Invoice')}
                                   </button>
                                   <button
                                     onClick={() => setOrderToDelete(ord)}
                                     className="text-red-600 hover:text-red-800 hover:bg-red-50 px-2 py-1.5 rounded font-bold flex items-center gap-1 cursor-pointer transition-colors"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                    <Trash2 className="w-3.5 h-3.5" /> {t('Delete')}
                                   </button>
                                   <button
                                     onClick={() => setTrackingOrder(ord)}
                                     className="bg-stone-900 hover:bg-black text-white px-3.5 py-2 rounded-lg font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-xs whitespace-nowrap"
                                   >
-                                    Track shipment <ChevronRight className="w-3 h-3 text-[#C5A059]" />
+                                    {t('Track shipment')} <ChevronRight className="w-3 h-3 text-[#C5A059]" />
                                   </button>
                                 </div>
                               </div>
@@ -1141,23 +1143,23 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 <form onSubmit={handleSaveAddress} className="space-y-4 max-w-lg bg-white border border-stone-200 rounded-2xl p-4 sm:p-6">
                   {completeProfileForCheckout && (
                     <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs font-semibold">
-                      Complete your shipping details below to continue to secure checkout.
+                      {t('Complete your shipping details below to continue to secure checkout.')}
                     </div>
                   )}
                   <div className="space-y-1">
-                    <h3 className="font-black text-stone-900 text-base">Shipping address</h3>
-                    <p className="text-stone-500 text-[11px]">Used for automatic express checkout.</p>
+                    <h3 className="font-black text-stone-900 text-base">{t('Shipping address')}</h3>
+                    <p className="text-stone-500 text-[11px]">{t('Used for automatic express checkout.')}</p>
                   </div>
 
                   {addressSaved && (
                     <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg flex items-center gap-2 text-xs font-semibold">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      Address updated successfully!
+                      {t('Address updated successfully!')}
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-stone-700 font-bold mb-1">Street Address</label>
+                    <label className="block text-stone-700 font-bold mb-1">{t('Street Address')}</label>
                     <input
                       type="text"
                       required
@@ -1169,7 +1171,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-stone-700 font-bold mb-1">Postal Code</label>
+                      <label className="block text-stone-700 font-bold mb-1">{t('Postal Code')}</label>
                       <input
                         type="text"
                         required
@@ -1179,7 +1181,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-stone-700 font-bold mb-1">City</label>
+                      <label className="block text-stone-700 font-bold mb-1">{t('City')}</label>
                       <input
                         type="text"
                         required
@@ -1190,7 +1192,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     </div>
 
                     <div className="col-span-2">
-                      <label className="block text-stone-700 font-bold mb-1">Country</label>
+                      <label className="block text-stone-700 font-bold mb-1">{t('Country')}</label>
                         <select
                           value={editCountry}
                           onChange={(e) => {
@@ -1207,13 +1209,13 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block text-stone-700 font-bold mb-1">Phone Number</label>
+                    <label className="block text-stone-700 font-bold mb-1">{t('Phone Number')}</label>
                     <div className="grid grid-cols-[auto_1fr] gap-2">
                       <select
                         value={editPhoneCode}
                         onChange={(e) => setEditPhoneCode(e.target.value)}
                         className="px-3 py-2.5 text-sm border border-stone-300 rounded-xl bg-white text-stone-900 focus:outline-none focus:border-[#C5A059] focus:ring-2 focus:ring-[#C5A059]/20 transition"
-                        aria-label="Country dialing code"
+                        aria-label={t('Country dialing code')}
                       >
                         {COUNTRY_OPTIONS.map((option) => (
                           <option key={option.code} value={option.dialCode}>{option.dialCode}</option>
@@ -1233,7 +1235,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     type="submit"
                     className="w-full sm:w-auto bg-stone-900 hover:bg-black text-white font-bold px-6 py-3 rounded-xl shadow-sm cursor-pointer transition-colors text-sm"
                   >
-                    Save address
+                    {t('Save address')}
                   </button>
                 </form>
               )}
@@ -1241,8 +1243,8 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
               {dashboardTab === 'profile' && (
                 <div className="space-y-4 max-w-lg">
                   <div className="space-y-1">
-                    <h3 className="font-black text-stone-900 text-base">Profile</h3>
-                    <p className="text-stone-500 text-[11px]">Manage your membership preferences.</p>
+                    <h3 className="font-black text-stone-900 text-base">{t('Profile')}</h3>
+                    <p className="text-stone-500 text-[11px]">{t('Manage your membership preferences.')}</p>
                   </div>
 
                   <div className="space-y-3 bg-white p-4 sm:p-6 border border-stone-200 rounded-2xl">
@@ -1261,7 +1263,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       <div>
                         <label className="inline-flex items-center gap-2 bg-stone-900 hover:bg-black text-white font-bold px-3.5 py-2 rounded-lg text-xs cursor-pointer transition-colors">
                           <Camera className="w-4 h-4" />
-                          Upload Profile Picture
+                          {t('Upload Profile Picture')}
                           <input
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
@@ -1308,29 +1310,29 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                             }}
                           />
                         </label>
-                        <p className="text-[10px] text-stone-500 mt-1">PNG, JPG, or WEBP up to 5 MB</p>
-                        {profilePictureError && <p className="text-[10px] text-red-600 font-semibold mt-1">{profilePictureError}</p>}
+                        <p className="text-[10px] text-stone-500 mt-1">{t('PNG, JPG, or WEBP up to 5 MB')}</p>
+                        {profilePictureError && <p className="text-[10px] text-red-600 font-semibold mt-1">{t(profilePictureError)}</p>}
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-2">
-                      <span className="text-stone-500 font-semibold shrink-0">Full Name</span>
+                      <span className="text-stone-500 font-semibold shrink-0">{t('Full Name')}</span>
                       <span className="font-bold text-stone-900">{currentUser.name}</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-2">
-                      <span className="text-stone-500 font-semibold shrink-0">Email Address</span>
+                      <span className="text-stone-500 font-semibold shrink-0">{t('Email Address')}</span>
                       <span className="font-bold text-stone-900 min-w-0 break-all text-right">{currentUser.email}</span>
                     </div>
 
                     <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-2">
-                      <span className="text-stone-500 font-semibold shrink-0">Phone</span>
+                      <span className="text-stone-500 font-semibold shrink-0">{t('Phone')}</span>
                       <span className="font-bold text-stone-900">{currentUser.phone || editPhone}</span>
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <span className="text-stone-500 font-semibold">Security Status</span>
+                      <span className="text-stone-500 font-semibold">{t('Security Status')}</span>
                       <span className="text-emerald-700 font-bold flex items-center gap-1">
-                        <ShieldCheck className="w-4 h-4" /> Verified User
+                        <ShieldCheck className="w-4 h-4" /> {t('Verified User')}
                       </span>
                     </div>
                   </div>
@@ -1354,10 +1356,10 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     <Trash2 className="h-6 w-6" />
                   </div>
                   <h3 id="profile-delete-order-title" className="text-lg font-black uppercase text-stone-900">
-                    Delete Order?
+                    {t('Delete Order?')}
                   </h3>
                   <p className="mt-2 text-sm text-stone-600">
-                    Are you sure you want to delete order <strong className="text-stone-900">{orderToDelete.id}</strong>? This action cannot be undone.
+                    {t('Are you sure you want to delete order')} <strong className="text-stone-900">{orderToDelete.id}</strong>? {t('This action cannot be undone.')}
                   </p>
                   <div className="mt-6 flex justify-center gap-3">
                     <button
@@ -1365,7 +1367,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       onClick={() => setOrderToDelete(null)}
                       className="rounded border border-stone-300 px-5 py-2.5 text-xs font-bold uppercase text-stone-700 transition-colors hover:bg-stone-100"
                     >
-                      Cancel
+                      {t('Cancel')}
                     </button>
                     <button
                       type="button"
@@ -1376,7 +1378,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       }}
                       className="flex items-center gap-1.5 rounded bg-red-600 px-5 py-2.5 text-xs font-bold uppercase text-white shadow-md transition-colors hover:bg-red-700"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete Order
+                      <Trash2 className="h-3.5 w-3.5" /> {t('Delete Order')}
                     </button>
                   </div>
                 </div>
@@ -1387,10 +1389,10 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             <div className="md:hidden px-4 py-3 bg-[#F4F3EF] border-t border-stone-200 flex items-center justify-between gap-3 text-xs flex-shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {currentUser.role === 'Admin' ? (
                 <a href={`${import.meta.env.BASE_URL}?path=/admin`} target="_blank" rel="noopener" className="flex items-center gap-1.5 font-bold text-stone-900 text-xs">
-                  <ShieldCheck className="w-4 h-4 text-[#A88238]" /> Admin dashboard
+                  <ShieldCheck className="w-4 h-4 text-[#A88238]" /> {t('Admin dashboard')}
                 </a>
               ) : (
-                <span className="text-stone-500 text-[11px] truncate">Signed in as {currentUser.email}</span>
+                <span className="text-stone-500 text-[11px] truncate">{t('Signed in as')} {currentUser.email}</span>
               )}
               <button
                 onClick={() => {
@@ -1399,7 +1401,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 }}
                 className="shrink-0 text-red-600 hover:text-red-800 font-bold flex items-center gap-1.5 cursor-pointer bg-white hover:bg-red-50 px-3 py-2 rounded-lg border border-red-200 transition-colors"
               >
-                <LogOut className="w-4 h-4" /> Sign out
+                <LogOut className="w-4 h-4" /> {t('Sign out')}
               </button>
             </div>
             </div>
@@ -1409,7 +1411,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
           <div className="p-6 sm:p-8 space-y-5 overflow-y-auto flex-1 text-sm">
             {/* Mode Switch */}
             {!resetPasswordMode && (
-              <div role="tablist" aria-label="Account access" className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200 rounded-xl">
+              <div role="tablist" aria-label={t('Account access')} className="grid grid-cols-2 gap-1 p-1 bg-stone-100 border border-stone-200 rounded-xl">
                 {(['login', 'register'] as const).map((mode) => (
                   <button
                     key={mode}
@@ -1427,7 +1429,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                         : 'text-stone-500 hover:text-stone-800'
                     }`}
                   >
-                    {mode === 'login' ? 'Sign In' : 'Create Account'}
+                    {mode === 'login' ? t('Sign In') : t('Create Account')}
                   </button>
                 ))}
               </div>
@@ -1457,12 +1459,12 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                   className="w-full h-11 border border-stone-300 bg-white hover:bg-stone-50 hover:border-stone-400 text-stone-800 font-semibold rounded-lg shadow-sm cursor-pointer transition-colors flex items-center justify-center gap-3 disabled:cursor-wait disabled:opacity-70"
                 >
                   {googleLoading ? <Loader2 className="w-[18px] h-[18px] animate-spin text-stone-500" /> : <GoogleLogo />}
-                  {googleLoading ? 'Redirecting to Google…' : 'Continue with Google'}
+                  {googleLoading ? t('Redirecting to Google…') : t('Continue with Google')}
                 </button>
 
                 <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wider text-stone-400">
                   <span className="h-px flex-1 bg-stone-200" />
-                  or use your email
+                  {t('or use your email')}
                   <span className="h-px flex-1 bg-stone-200" />
                 </div>
               </>
@@ -1471,11 +1473,11 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
             {resetPasswordMode ? (
               <form onSubmit={withAuthSubmitting(handleUpdatePassword)} className="space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-stone-900">Set a new password</h3>
-                  <p className="mt-1 text-stone-500">Choose a new password for your KOMSE account.</p>
+                  <h3 className="text-base font-bold text-stone-900">{t('Set a new password')}</h3>
+                  <p className="mt-1 text-stone-500">{t('Choose a new password for your KOMSE account.')}</p>
                 </div>
                 <div>
-                  <label htmlFor="auth-new-password" className={authLabelClass}>New Password</label>
+                  <label htmlFor="auth-new-password" className={authLabelClass}>{t('New Password')}</label>
                   <div className="relative">
                     <Lock className={authIconClass} />
                     <input
@@ -1484,15 +1486,15 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       required
                       minLength={6}
                       autoComplete="new-password"
-                      placeholder="At least 6 characters"
+                      placeholder={t('At least 6 characters')}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       className={`${authInputClass} pl-10 pr-11`}
                     />
-                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} />
+                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} label={t(showPassword ? 'Hide password' : 'Show password')} />
                   </div>
                 </div>
-                <SubmitButton loading={authSubmitting} variant="dark">Update Password</SubmitButton>
+                <SubmitButton loading={authSubmitting} variant="dark">{t('Update Password')}</SubmitButton>
                 <button
                   type="button"
                   onClick={() => {
@@ -1501,14 +1503,14 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                   }}
                   className="w-full flex items-center justify-center gap-1.5 text-stone-500 hover:text-stone-900 text-xs font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In
+                  <ArrowLeft className="w-3.5 h-3.5" /> {t('Back to Sign In')}
                 </button>
               </form>
             ) : authMode === 'login' ? (
               /* LOGIN FORM */
               <form onSubmit={withAuthSubmitting(handleLoginSubmit)} className="space-y-4">
                 <div>
-                  <label htmlFor="auth-login-email" className={authLabelClass}>Email Address</label>
+                  <label htmlFor="auth-login-email" className={authLabelClass}>{t('Email Address')}</label>
                   <div className="relative">
                     <Mail className={authIconClass} />
                     <input
@@ -1526,14 +1528,14 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="auth-login-password" className={`${authLabelClass} mb-0`}>Password</label>
+                    <label htmlFor="auth-login-password" className={`${authLabelClass} mb-0`}>{t('Password')}</label>
                     <button
                       type="button"
                       onClick={handleForgotPassword}
                       disabled={resetCooldownSeconds > 0}
                       className="text-xs text-[#9A7A38] font-semibold hover:text-[#7C6026] hover:underline cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:no-underline"
                     >
-                      {resetCooldownSeconds > 0 ? `Resend in ${resetCooldownSeconds}s` : 'Forgot password?'}
+                      {resetCooldownSeconds > 0 ? `${t('Resend in')} ${resetCooldownSeconds}s` : t('Forgot password?')}
                     </button>
                   </div>
                   <div className="relative">
@@ -1543,19 +1545,19 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="current-password"
-                      placeholder="Your password"
+                      placeholder={t('Your password')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className={`${authInputClass} pl-10 pr-11`}
                     />
-                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} />
+                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} label={t(showPassword ? 'Hide password' : 'Show password')} />
                   </div>
                 </div>
 
-                <SubmitButton loading={authSubmitting} variant="dark">Sign In</SubmitButton>
+                <SubmitButton loading={authSubmitting} variant="dark">{t('Sign In')}</SubmitButton>
 
                 <p className="text-center text-xs text-stone-500">
-                  New to KOMSE?{' '}
+                  {t('New to KOMSE?')}{' '}
                   <button
                     type="button"
                     onClick={() => {
@@ -1564,7 +1566,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                     }}
                     className="font-bold text-stone-900 hover:text-[#9A7A38] cursor-pointer"
                   >
-                    Create an account
+                    {t('Create an account')}
                   </button>
                 </p>
               </form>
@@ -1572,7 +1574,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
               /* REGISTER FORM */
               <form onSubmit={withAuthSubmitting(handleRegisterSubmit)} className="space-y-4">
                 <div>
-                  <label htmlFor="auth-register-name" className={authLabelClass}>Full Name</label>
+                  <label htmlFor="auth-register-name" className={authLabelClass}>{t('Full Name')}</label>
                   <div className="relative">
                     <User className={authIconClass} />
                     <input
@@ -1580,7 +1582,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       type="text"
                       required
                       autoComplete="name"
-                      placeholder="Your full name"
+                      placeholder={t('Your full name')}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       className={`${authInputClass} pl-10 pr-3`}
@@ -1589,7 +1591,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="auth-register-email" className={authLabelClass}>Email Address</label>
+                  <label htmlFor="auth-register-email" className={authLabelClass}>{t('Email Address')}</label>
                   <div className="relative">
                     <Mail className={authIconClass} />
                     <input
@@ -1606,7 +1608,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="auth-register-country" className={authLabelClass}>Country / Region</label>
+                  <label htmlFor="auth-register-country" className={authLabelClass}>{t('Country / Region')}</label>
                   <select
                     id="auth-register-country"
                     value={registrationCountry}
@@ -1624,14 +1626,14 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
 
                 <div>
                   <label htmlFor="auth-register-phone" className={authLabelClass}>
-                    Phone Number <span className="normal-case tracking-normal font-medium text-stone-400">(optional)</span>
+                    {t('Phone Number')} <span className="normal-case tracking-normal font-medium text-stone-400">({t('optional')})</span>
                   </label>
                   <div className="grid grid-cols-[auto_1fr] gap-2">
                     <select
                       value={registrationPhoneCode}
                       onChange={(event) => setRegistrationPhoneCode(event.target.value)}
                       className={`${authInputClass} w-auto px-2.5`}
-                      aria-label="Country dialing code"
+                      aria-label={t('Country dialing code')}
                     >
                       {COUNTRY_OPTIONS.map((option) => (
                         <option key={option.code} value={option.dialCode}>{option.dialCode}</option>
@@ -1650,7 +1652,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="auth-register-password" className={authLabelClass}>Password</label>
+                  <label htmlFor="auth-register-password" className={authLabelClass}>{t('Password')}</label>
                   <div className="relative">
                     <Lock className={authIconClass} />
                     <input
@@ -1658,19 +1660,19 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="new-password"
-                      placeholder="At least 6 characters"
+                      placeholder={t('At least 6 characters')}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className={`${authInputClass} pl-10 pr-11`}
                     />
-                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} />
+                    <PasswordToggle shown={showPassword} onToggle={() => setShowPassword(!showPassword)} label={t(showPassword ? 'Hide password' : 'Show password')} />
                   </div>
                 </div>
 
-                <SubmitButton loading={authSubmitting} variant="gold">Create Account</SubmitButton>
+                <SubmitButton loading={authSubmitting} variant="gold">{t('Create Account')}</SubmitButton>
 
                 <p className="text-center text-[11px] leading-relaxed text-stone-500">
-                  By creating an account, you agree to the KOMSE DESIGN Terms of Service and Privacy Policy.
+                  {t('By creating an account, you agree to the KOMSE DESIGN Terms of Service and Privacy Policy.')}
                 </p>
               </form>
             )}
@@ -1681,7 +1683,7 @@ const AuthModalContent: React.FC<AuthModalProps> = ({
                 onClick={handleDemoLogin}
                 className="w-full border border-dashed border-[#C5A059]/50 bg-[#C5A059]/5 hover:bg-[#C5A059]/15 text-[#9A7A38] font-bold py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition-colors text-[11px] uppercase tracking-wider"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" /> Quick Demo Login (localhost only)
+                <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" /> {t('Quick Demo Login (localhost only)')}
               </button>
             )}
           </div>

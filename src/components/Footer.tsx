@@ -3,6 +3,7 @@ import { ActiveTab, ProductCategory } from '../types';
 import { Truck, RotateCcw, CreditCard, Headphones } from 'lucide-react';
 import { VisaLogo, MastercardLogo, PaypalLogo, ApplePayLogo } from './PaymentLogos';
 import komseLogoImg from '../assets/images/komse_official_logo.jpg';
+import { useLanguage } from '../lib/language';
 
 interface FooterProps {
   onTabChange: (tab: ActiveTab) => void;
@@ -23,6 +24,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenPrivacy,
   onOpenTerms,
 }) => {
+  const { t } = useLanguage();
   return (
     <footer className="bg-[#FAF9F6] text-stone-800 border-t border-stone-200">
       {/* Top Guarantees Bar */}
@@ -36,8 +38,8 @@ export const Footer: React.FC<FooterProps> = ({
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold block text-stone-900">Free Shipping</span>
-              <span>In France on orders over €100</span>
+              <span className="font-bold block text-stone-900">{t('Free Shipping')}</span>
+              <span>{t('In France on orders over €100')}</span>
             </div>
           </button>
 
@@ -49,8 +51,8 @@ export const Footer: React.FC<FooterProps> = ({
               <RotateCcw className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold block text-stone-900">Easy Returns</span>
-              <span>14-day returns</span>
+              <span className="font-bold block text-stone-900">{t('Easy Returns')}</span>
+              <span>{t('14-day returns')}</span>
             </div>
           </button>
 
@@ -62,8 +64,8 @@ export const Footer: React.FC<FooterProps> = ({
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold block text-stone-900">Secure Payment</span>
-              <span>Protected by Stripe</span>
+              <span className="font-bold block text-stone-900">{t('Secure Payment')}</span>
+              <span>{t('Protected by Stripe')}</span>
             </div>
           </button>
 
@@ -75,8 +77,8 @@ export const Footer: React.FC<FooterProps> = ({
               <Headphones className="w-5 h-5" />
             </div>
             <div>
-              <span className="font-bold block text-stone-900">Customer Support</span>
-              <span>We're here to help</span>
+              <span className="font-bold block text-stone-900">{t('Customer Support')}</span>
+              <span>{t("We're here to help")}</span>
             </div>
           </button>
         </div>
@@ -89,58 +91,58 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="flex items-center gap-3">
             <img
               src={komseLogoImg}
-              alt="KOMSE Logo"
+              alt={t('KOMSE Logo')}
               className="h-16 w-auto mix-blend-multiply"
             />
           </div>
 
           <p className="leading-relaxed text-stone-600 max-w-sm text-xs">
-            KOMSE DESIGN is an international Sierra Leonean clothing and lifestyle brand founded in 2012. Our mission is to bring Sierra Leonean culture to the world through fashion.
+            {t('KOMSE DESIGN is an international Sierra Leonean clothing and lifestyle brand founded in 2012. Our mission is to bring Sierra Leonean culture to the world through fashion.')}
           </p>
           <div className="pt-1">
             <span className="text-[10px] font-black tracking-widest text-[#C5A059] uppercase block">
-              WEAR YOUR IDENTITY. REPRESENT YOUR CULTURE.
+              {t('WEAR YOUR IDENTITY. REPRESENT YOUR CULTURE.')}
             </span>
           </div>
         </div>
 
         {/* Shop Column */}
         <div className="md:col-span-2 space-y-3">
-          <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">SHOP</h4>
+          <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">{t('SHOP')}</h4>
           <ul className="space-y-2">
             <li>
               <button onClick={() => onTabChange('shop')} className="hover:text-stone-900 cursor-pointer">
-                All Products
+                {t('All Products')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Jersey T-Shirts')} className="hover:text-stone-900 cursor-pointer">
-                T-Shirts
+                {t('T-Shirts')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Shirts')} className="hover:text-stone-900 cursor-pointer">
-                Shirts
+                {t('Shirts')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Sweaters')} className="hover:text-stone-900 cursor-pointer">
-                Hoodies
+                {t('Hoodies')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Jackets')} className="hover:text-stone-900 cursor-pointer">
-                Jackets
+                {t('Jackets')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Caps')} className="hover:text-stone-900 cursor-pointer">
-                Caps
+                {t('Caps')}
               </button>
             </li>
             <li>
               <button onClick={() => onSelectCategory('Accessories')} className="hover:text-stone-900 cursor-pointer">
-                Accessories
+                {t('Accessories')}
               </button>
             </li>
           </ul>
@@ -148,36 +150,36 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Customer Care Column */}
         <div className="md:col-span-3 space-y-3">
-          <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">CUSTOMER CARE</h4>
+          <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">{t('CUSTOMER CARE')}</h4>
           <ul className="space-y-2">
             <li>
               <button onClick={() => onOpenFAQ('shipping')} className="hover:text-stone-900 text-left cursor-pointer">
-                Shipping & Delivery
+                {t('Shipping & Delivery')}
               </button>
             </li>
             <li>
               <button onClick={() => onOpenFAQ('returns')} className="hover:text-stone-900 text-left cursor-pointer">
-                Returns & Refunds
+                {t('Returns & Refunds')}
               </button>
             </li>
             <li>
               <button onClick={() => onOpenFAQ('sizing')} className="hover:text-stone-900 text-left cursor-pointer">
-                Size Guide
+                {t('Size Guide')}
               </button>
             </li>
             <li>
               <button onClick={() => onOpenFAQ('custom')} className="hover:text-stone-900 text-left cursor-pointer">
-                Custom Orders
+                {t('Custom Orders')}
               </button>
             </li>
             <li>
               <button onClick={() => onOpenFAQ('all')} className="hover:text-stone-900 text-left cursor-pointer font-semibold text-stone-900">
-                FAQ & Help Center
+                {t('FAQ & Help Center')}
               </button>
             </li>
             <li>
               <button onClick={onOpenContact} className="hover:text-stone-900 text-left cursor-pointer">
-                Contact Us
+                {t('Contact Us')}
               </button>
             </li>
           </ul>
@@ -186,16 +188,16 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Company & Payment Methods Column */}
         <div className="col-span-2 grid grid-cols-2 gap-4 sm:col-span-1 sm:block sm:space-y-4 md:col-span-3">
           <div className="space-y-2">
-            <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">COMPANY</h4>
+            <h4 className="font-bold text-stone-900 uppercase tracking-wider text-xs">{t('COMPANY')}</h4>
             <ul className="space-y-2">
-              <li><button onClick={onOpenAbout} className="hover:text-stone-900 text-left cursor-pointer">About Us</button></li>
-              <li><button onClick={() => onOpenFAQ('all')} className="hover:text-stone-900 text-left cursor-pointer">FAQ</button></li>
+              <li><button onClick={onOpenAbout} className="hover:text-stone-900 text-left cursor-pointer">{t('About Us')}</button></li>
+              <li><button onClick={() => onOpenFAQ('all')} className="hover:text-stone-900 text-left cursor-pointer">{t('FAQ')}</button></li>
               <li>
                 <button
                   onClick={onOpenPrivacy}
                   className="hover:text-stone-900 text-left cursor-pointer transition-colors"
                 >
-                  Privacy Policy
+                  {t('Privacy Policy')}
                 </button>
               </li>
               <li>
@@ -203,7 +205,7 @@ export const Footer: React.FC<FooterProps> = ({
                   onClick={onOpenTerms}
                   className="hover:text-stone-900 text-left cursor-pointer transition-colors"
                 >
-                  Terms & Conditions
+                  {t('Terms & Conditions')}
                 </button>
               </li>
             </ul>
@@ -212,7 +214,7 @@ export const Footer: React.FC<FooterProps> = ({
           
           <div className="pt-2">
             <span className="font-bold text-stone-900 uppercase tracking-wider block mb-2 text-[11px]">
-              PAYMENT METHODS
+              {t('PAYMENT METHODS')}
             </span>
             <div className="flex flex-wrap items-center justify-center gap-1.5">
               <div title="VISA" className="bg-white px-2 py-1.5 rounded border border-stone-200/90 shadow-2xs flex items-center justify-center h-7 hover:border-stone-400 transition-colors">
@@ -228,7 +230,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <ApplePayLogo className="h-3.5 w-auto" />
               </div>
             </div>
-            <p className="text-[10px] text-stone-400 mt-1">Secure payments powered by Stripe</p>
+            <p className="text-[10px] text-stone-400 mt-1">{t('Secure payments powered by Stripe')}</p>
           </div>
         </div>
       </div>
@@ -236,8 +238,8 @@ export const Footer: React.FC<FooterProps> = ({
       {/* Copyright Bar */}
       <div className="bg-[#121212] text-stone-400 text-[11px] py-4 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-          <span>© 2026 KOMSE DESIGN. All rights reserved.</span>
-          <span className="font-bold tracking-widest text-[#C5A059] uppercase text-[10px]">FROM SIERRA LEONE TO THE WORLD</span>
+          <span>{t('© 2026 KOMSE DESIGN. All rights reserved.')}</span>
+          <span className="font-bold tracking-widest text-[#C5A059] uppercase text-[10px]">{t('FROM SIERRA LEONE TO THE WORLD')}</span>
         </div>
       </div>
     </footer>

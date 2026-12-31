@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActiveTab, UserProfile } from '../types';
 import { Search, User, Heart, ShoppingBag, Menu, X } from 'lucide-react';
 import komseLogoImg from '../assets/images/komse_official_logo.png';
+import { useLanguage } from '../lib/language';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -27,12 +28,13 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAccount,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useLanguage();
 
   const navLinks: { label: string; tab: ActiveTab }[] = [
-    { label: 'Home', tab: 'home' },
-    { label: 'Shop', tab: 'shop' },
-    { label: 'About Us', tab: 'about' },
-    { label: 'Contact', tab: 'contact' },
+    { label: t('Home'), tab: 'home' },
+    { label: t('Shop'), tab: 'shop' },
+    { label: t('About Us'), tab: 'about' },
+    { label: t('Contact'), tab: 'contact' },
   ];
 
   return (
@@ -42,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="lg:hidden p-2 text-stone-800 hover:text-[#D4AF37] transition-colors"
-          aria-label="Toggle Menu"
+          aria-label={t('Toggle Menu')}
         >
           {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
@@ -88,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenSearch}
             className="p-2 text-stone-700 hover:text-[#C5A059] transition-colors cursor-pointer"
-            title="Search"
+            title={t('Search')}
           >
             <Search className="w-5 h-5" />
           </button>
@@ -97,7 +99,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenAccount}
             className="p-1.5 text-stone-700 hover:text-[#C5A059] transition-colors cursor-pointer hidden sm:flex items-center gap-1.5 rounded-full hover:bg-stone-100"
-            title={currentUser ? `Account: ${currentUser.name}` : 'Sign In / Account'}
+            title={currentUser ? `${t('Account')}: ${currentUser.name}` : t('Sign In / Account')}
           >
             {currentUser ? (
               <div className="flex items-center gap-1.5 bg-[#121212] text-white pl-2 pr-2.5 py-1 rounded-full text-xs font-bold shadow-xs">
@@ -123,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenWishlist}
             className="p-2 text-stone-700 hover:text-[#C5A059] transition-colors cursor-pointer relative"
-            title="Wishlist"
+            title={t('Wishlist')}
           >
             <Heart className="w-5 h-5" />
             {wishlistCount > 0 && (
@@ -137,7 +139,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={onOpenCart}
             className="p-2 text-stone-700 hover:text-[#C5A059] transition-colors cursor-pointer relative flex items-center justify-center"
-            title="Cart"
+            title={t('Cart')}
           >
             <ShoppingBag className="w-5 h-5" />
             {cartCount > 0 && (
@@ -174,7 +176,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               className="flex items-center gap-2 text-sm py-2 hover:text-[#C5A059]"
             >
-              <User className="w-4 h-4" /> Account & Orders
+              <User className="w-4 h-4" /> {t('Account & Orders')}
             </button>
           </div>
         </div>

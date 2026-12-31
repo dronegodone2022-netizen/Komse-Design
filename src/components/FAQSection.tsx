@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle, MessageSquare, ShieldCheck, Truck, RefreshCw, Sparkles } from 'lucide-react';
+import { useLanguage } from '../lib/language';
 
 interface FAQSectionProps {
   onOpenContact: () => void;
@@ -48,6 +49,7 @@ const FAQ_ITEMS: FAQItem[] = [
 export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [expandedId, setExpandedId] = useState<string | null>('1');
+  const { t } = useLanguage();
 
   const filteredItems = activeCategory === 'all'
     ? FAQ_ITEMS
@@ -64,24 +66,24 @@ export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
         <div className="text-center max-w-3xl mx-auto space-y-3 mb-10">
           <div className="inline-flex items-center gap-2 bg-[#EFEAE1] px-3.5 py-1 rounded-full text-[11px] font-bold text-stone-900 border border-stone-300">
             <HelpCircle className="w-3.5 h-3.5 text-[#C5A059]" />
-            <span>NEED HELP & INFORMATION?</span>
+            <span>{t('NEED HELP & INFORMATION?')}</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-black text-stone-900 uppercase tracking-tight">
-            FREQUENTLY ASKED QUESTIONS
+            {t('FREQUENTLY ASKED QUESTIONS')}
           </h2>
           <p className="text-stone-600 text-sm sm:text-base">
-            Everything you need to know about KOMSE DESIGN craftsmanship, shipping timelines, sizing, and care guides.
+            {t('Everything you need to know about KOMSE DESIGN craftsmanship, shipping timelines, sizing, and care guides.')}
           </p>
         </div>
 
         {/* Category Selector Tabs */}
         <div className="flex flex-wrap items-center justify-center gap-2 mb-10">
           {[
-            { id: 'all', label: 'All Questions' },
-            { id: 'shipping', label: 'Shipping & Delivery' },
-            { id: 'quality', label: 'Craft & Materials' },
-            { id: 'sizing', label: 'Sizing & Fit' },
-            { id: 'returns', label: 'Returns & Exchanges' },
+            { id: 'all', label: t('All Questions') },
+            { id: 'shipping', label: t('Shipping & Delivery') },
+            { id: 'quality', label: t('Craft & Materials') },
+            { id: 'sizing', label: t('Sizing & Fit') },
+            { id: 'returns', label: t('Returns & Exchanges') },
           ].map((cat) => (
             <button
               key={cat.id}
@@ -112,7 +114,7 @@ export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
                 >
                   <span className="font-bold text-stone-900 text-sm sm:text-base flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-[#C5A059] shrink-0" />
-                    {item.question}
+                    {t(item.question)}
                   </span>
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 ${
@@ -125,7 +127,7 @@ export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
 
                 {isOpen && (
                   <div className="px-5 pb-5 text-xs sm:text-sm text-stone-600 leading-relaxed border-t border-stone-100 pt-3 animate-in fade-in">
-                    {item.answer}
+                    {t(item.answer)}
                   </div>
                 )}
               </div>
@@ -137,10 +139,10 @@ export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
         <div className="mt-12 bg-[#121212] text-white rounded-2xl p-6 sm:p-8 max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl relative overflow-hidden">
           <div className="space-y-1 text-center sm:text-left z-10">
             <h3 className="text-xl font-bold text-[#C5A059] uppercase">
-              STILL HAVE QUESTIONS?
+              {t('STILL HAVE QUESTIONS?')}
             </h3>
             <p className="text-xs text-stone-300">
-              Our customer support team replies within 24 hours.
+              {t('Our customer support team replies within 24 hours.')}
             </p>
           </div>
 
@@ -148,7 +150,7 @@ export const FAQSection: React.FC<FAQSectionProps> = ({ onOpenContact }) => {
             onClick={onOpenContact}
             className="bg-[#C5A059] hover:bg-[#A88238] text-stone-950 font-bold uppercase text-xs px-6 py-3.5 rounded-xs flex items-center gap-2 cursor-pointer shadow-md transition-colors shrink-0 z-10"
           >
-            <MessageSquare className="w-4 h-4" /> Get in Touch
+            <MessageSquare className="w-4 h-4" /> {t('Get in Touch')}
           </button>
         </div>
       </div>
