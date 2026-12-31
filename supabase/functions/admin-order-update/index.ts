@@ -1,15 +1,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.115.0';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, PATCH, OPTIONS',
-};
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+import { corsHeadersFor, isAllowedCorsOrigin } from '../_shared/cors.ts';
 
 Deno.serve(async (request) => {
+  const corsHeaders = corsHeadersFor(request, 'POST, PATCH, OPTIONS');
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+  if (!isAllowedCorsOrigin(request.headers.get('Origin'))) return json({ error: 'Origin is not allowed.' }, 403);
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST' && request.method !== 'PATCH') return json({ error: 'POST or PATCH is required.' }, 405);
 

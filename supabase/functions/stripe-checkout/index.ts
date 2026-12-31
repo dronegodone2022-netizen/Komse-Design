@@ -3,12 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.115.0';
 import { countryCodeFor, shippingCostEur, shippingZoneFor } from '../_shared/shipping.ts';
 import { discountEurFor, discountedUnitCents, normalizePromoCode, promoPercentFor } from '../_shared/promo.ts';
 import { artworkFromDataUrl, customDesignSummary, CUSTOM_ORDER_PRICES_EUR, normalizeCustomDesignDetails } from '../_shared/custom-order.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-};
+import { corsHeadersFor, isAllowedCorsOrigin } from '../_shared/cors.ts';
 
 const builtInCatalog: Record<string, { name: string; priceEur: number; inStock: boolean }> = {
   'p-1': { name: 'Love & Loyalty Jersey', priceEur: 50, inStock: true },
@@ -26,9 +21,6 @@ const builtInCatalog: Record<string, { name: string; priceEur: number; inStock: 
 // Stripe rejects metadata values over 500 characters, so per-item details live on the line items instead.
 const clipMetadata = (value: string) => (value.length > 500 ? `${value.slice(0, 497)}...` : value);
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-
 const getClients = () => {
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -37,7 +29,7 @@ const getClients = () => {
 
 // The GitHub Pages copy and localhost are for testing, so they charge through Stripe test mode.
 // komsedesign.com uses the live key. There is no fallback to live, so a test site can never take real money.
-const testOrigins = ['https://dronegodone2022-netizen.github.io', 'http://localhost:3000'];
+const testOrigins = ['https://dronegodone2022-netizen.github.io', 'http://localhost:3000', 'http://localhost:5173'];
 
 const isTestReturnUrl = (requested: unknown) => {
   if (typeof requested !== 'string') return false;
@@ -96,6 +88,7 @@ const allowedReturnOrigins = [
   'https://www.komsedesign.com',
   'https://dronegodone2022-netizen.github.io',
   'http://localhost:3000',
+  'http://localhost:5173',
 ];
 
 const returnUrl = (requested: unknown) => {
@@ -111,6 +104,11 @@ const returnUrl = (requested: unknown) => {
 };
 
 Deno.serve(async (request) => {
+  const corsHeaders = corsHeadersFor(request, 'POST, OPTIONS');
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+  if (!isAllowedCorsOrigin(request.headers.get('Origin'))) return json({ error: 'Origin is not allowed.' }, 403);
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'POST') return json({ error: 'POST is required.' }, 405);
 
